@@ -39,6 +39,29 @@ function withSplash(install) {
   setTimeout(install, 1800);
 }
 
+// Nouvelle vérification toutes les 4 heures tant que l'application reste
+// ouverte, et 15 minutes après un échec (hors ligne, ou release publiée dont
+// les fichiers ne sont pas encore en ligne). Plus rien une fois la mise à
+// jour prête.
+const EVERY = 4 * 60 * 60 * 1000;
+const RETRY = 15 * 60 * 1000;
+let retry = null;
+
+function keepChecking(check) {
+  const run = () => {
+    if (state?.status === "ready") return;
+    check();
+  };
+  // Premier essai juste après : la fonction d'échec renvoyée est alors prête.
+  setTimeout(run, 0);
+  setInterval(run, EVERY).unref?.();
+  return () => {
+    clearTimeout(retry);
+    retry = setTimeout(run, RETRY);
+    retry.unref?.();
+  };
+}
+
 /**
  * Installée par Squirrel (Windows) : Update.exe se trouve un dossier au-dessus
  * de l'application.
@@ -70,16 +93,18 @@ function setupSquirrelUpdates() {
       version: String(name ?? "").replace(/^v/, "") || "",
     });
   });
-  autoUpdater.on("error", () => {});
   ipcMain.handle("slowfi:install-update", () => {
     if (state?.status === "ready")
       withSplash(() => autoUpdater.quitAndInstall());
   });
-  try {
-    autoUpdater.checkForUpdates();
-  } catch {
-    // Hors ligne : nouvel essai au prochain lancement.
-  }
+  const failed = keepChecking(() => {
+    try {
+      autoUpdater.checkForUpdates();
+    } catch {
+      failed();
+    }
+  });
+  autoUpdater.on("error", () => failed());
 }
 
 function setupUpdates() {
@@ -108,8 +133,6 @@ function setupUpdates() {
   autoUpdater.on("update-downloaded", (info) => {
     notify({ status: "ready", version: info.version });
   });
-  // Hors ligne, release absente… : on réessaiera au prochain lancement.
-  autoUpdater.on("error", () => {});
 
   ipcMain.handle("slowfi:install-update", () => {
     // Installation silencieuse, puis relance : les étapes de l'installateur
@@ -118,7 +141,11 @@ function setupUpdates() {
       withSplash(() => autoUpdater.quitAndInstall(true, true));
   });
 
-  autoUpdater.checkForUpdates().catch(() => {});
+  // Hors ligne, release absente… : nouvel essai 15 minutes plus tard.
+  const failed = keepChecking(() =>
+    autoUpdater.checkForUpdates().catch(() => failed()),
+  );
+  autoUpdater.on("error", () => failed());
 }
 
 module.exports = { setupUpdates };

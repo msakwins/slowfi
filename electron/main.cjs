@@ -17,6 +17,7 @@ const {
   protocol,
   net,
   shell,
+  screen,
 } = require("electron");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
@@ -122,9 +123,12 @@ function runScript(script) {
 }
 
 function createWindow() {
+  // Assez haute pour voir « Lancer le diagnostic » sans défiler, sans
+  // dépasser l'écran des petits portables.
+  const height = Math.min(800, screen.getPrimaryDisplay().workAreaSize.height);
   const win = new BrowserWindow({
     width: 840,
-    height: 760,
+    height,
     minWidth: 420,
     minHeight: 500,
     backgroundColor: "#020617",
@@ -190,6 +194,17 @@ function createWindow() {
         win,
         process.env.SLOWFI_STORE_SHOTS,
         process.env.SLOWFI_STORE_LANG,
+      ).finally(() => app.exit(0)),
+    );
+  }
+  // Séquence « analyse en cours » de la vidéo (record-clip.cjs,
+  // développement seulement).
+  if (process.env.SLOWFI_CLIP && !app.isPackaged) {
+    win.webContents.once("did-finish-load", () =>
+      require("./record-clip.cjs")(
+        win,
+        process.env.SLOWFI_CLIP,
+        process.env.SLOWFI_CLIP_LANG,
       ).finally(() => app.exit(0)),
     );
   }

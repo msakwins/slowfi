@@ -9,6 +9,7 @@
 import React, { useState } from "react";
 import styled from "styled-components";
 import { useLang } from "./i18n.jsx";
+import { glowHover } from "./theme.js";
 import { Findings } from "./verdict.jsx";
 import { localize } from "../lib/en.js";
 import { GROUPS } from "../lib/devices.js";
@@ -80,10 +81,8 @@ const Chip = styled.button`
     color 0.2s,
     border-color 0.2s;
 
-  &:hover {
-    color: #b6dbe6;
-    border-color: #334155;
-  }
+  /* Survol : même lueur vivante que les autres boutons. */
+  ${glowHover}
   &[aria-pressed="true"] {
     color: var(--accent-light);
     background: rgb(var(--accent-rgb) / 0.14);

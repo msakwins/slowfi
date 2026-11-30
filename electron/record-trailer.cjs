@@ -71,7 +71,7 @@ module.exports = async function recordTrailer(win, dir, lang = "fr") {
   recording = false;
   const verdict = lang === "en" ? "Hardware — " : "Matériel — ";
   for (let i = 0; i < 180; i++) {
-    if ((await js("document.body.innerText")).includes(verdict)) break;
+    if ((await js("document.body.textContent")).includes(verdict)) break;
     await wait(500);
   }
   await wait(1500);

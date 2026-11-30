@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from "react";
 import styled from "styled-components";
 import { useText } from "./i18n.jsx";
+import { breathe } from "./theme.js";
 import { desktop } from "./desktop.js";
 
 const TEXT = {
@@ -53,8 +54,19 @@ const Bar = styled.div`
     text-decoration: none;
   }
   .go {
+    --accent-rgb: 34 211 238;
     background: #22d3ee;
     color: #020617;
+  }
+  /* Survol : même lueur vivante que les autres boutons. */
+  .go:hover {
+    animation: ${breathe} 1.8s ease-in-out infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .go:hover {
+      animation: none;
+      box-shadow: 0 0 11px rgb(34 211 238 / 0.38);
+    }
   }
   .later {
     background: none;

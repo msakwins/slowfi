@@ -6,7 +6,7 @@
 // puis tout appareil en erreur, quelle que soit sa catégorie. macOS ne
 // signale pas d'erreur de périphérique : la liste dit ce qui est reconnu.
 // ─────────────────────────────────────────────────────────────────────────────
-import Fold from "../ui/Fold.jsx";
+import ResultViews from "../ui/ResultViews.jsx";
 import React, { useEffect, useRef } from "react";
 import { analyzeDevices } from "../lib/devices.js";
 import {
@@ -33,7 +33,7 @@ const TEXT = {
     about:
       "Cette commande affiche la liste des périphériques et leur état. Elle ne modifie rien, et aucune donnée n'est collectée",
     head: "Périphériques",
-    detected: "Liste des périphériques détectés",
+    detected: (n) => `Appareils détectés (${n})`,
     results: "Résultats du diagnostic",
     groups: {
       audio: "Audio",
@@ -55,7 +55,7 @@ const TEXT = {
     about:
       "This command displays the list of devices and their status. It changes nothing, and no data is collected",
     head: "Devices",
-    detected: "List of detected devices",
+    detected: (n) => `Detected devices (${n})`,
     results: "Diagnostic results",
     groups: {
       audio: "Audio",
@@ -108,60 +108,62 @@ export function DeviceResult({ r }) {
   const t = TEXT[lang];
 
   const sev = SEVERITY[r.severity];
+  const count = new Set(r.devices.map((x) => x.name)).size;
   return (
-    <>
-    {/* Comme le matériel : ce qui est branché, dans une liste repliable,
-        puis le verdict. */}
-    <Fold title={t.detected}>
-      <Table>
-        {[...GROUPS.map(([g]) => g), "other"].map((g) => {
-          const items = r.devices.filter((x) => (x.group ?? "other") === g);
-          if (items.length === 0) return null;
-          const names = [...new Set(items.map((x) => x.name))];
-          return (
-            <React.Fragment key={g}>
-              <dt>{t.groups[g]}</dt>
-              <dd>
-                {names.map((name, i) => {
-                  const broken = r.broken.some((b) => b.name === name);
-                  return (
-                    <React.Fragment key={name}>
-                      {i > 0 && <br />}
-                      {name}
-                      {broken && (
-                        <span style={{ color: SEVERITY.problem.color }}>
-                          {" "}
-                          · {t.inError}
-                        </span>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </dd>
-            </React.Fragment>
-          );
-        })}
-      </Table>
-    </Fold>
-    <Verdict $color={sev.color} gap={32} first={0}>
-      <VerdictHead color={sev.color}>
-        {`${t.head} — ${SEVERITY_LABEL[lang][r.severity]}`}
-      </VerdictHead>
-      <Section2>{t.results}</Section2>
-      <Findings findings={r.findings} engine="devices" />
-      <Troubleshoot r={r} />
-      <CopySummary
-        build={() =>
-          summarizeBlocks(
-            t.reportTitle,
-            [{ name: t.head, engine: "devices", result: r }],
-            lang,
-            { url: window.location.origin },
-          )
-        }
-      />
-    </Verdict>
-    </>
+    // Comme le matériel : le résultat, ou ce qui est branché.
+    <ResultViews
+      label={t.detected(count)}
+      details={
+        <Table>
+          {[...GROUPS.map(([g]) => g), "other"].map((g) => {
+            const items = r.devices.filter((x) => (x.group ?? "other") === g);
+            if (items.length === 0) return null;
+            const names = [...new Set(items.map((x) => x.name))];
+            return (
+              <React.Fragment key={g}>
+                <dt>{t.groups[g]}</dt>
+                <dd>
+                  {names.map((name, i) => {
+                    const broken = r.broken.some((b) => b.name === name);
+                    return (
+                      <React.Fragment key={name}>
+                        {i > 0 && <br />}
+                        {name}
+                        {broken && (
+                          <span style={{ color: SEVERITY.problem.color }}>
+                            {" "}
+                            · {t.inError}
+                          </span>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </dd>
+              </React.Fragment>
+            );
+          })}
+        </Table>
+      }
+    >
+      <Verdict $color={sev.color} gap={32} first={0}>
+        <VerdictHead color={sev.color}>
+          {`${t.head} — ${SEVERITY_LABEL[lang][r.severity]}`}
+        </VerdictHead>
+        <Section2>{t.results}</Section2>
+        <Findings findings={r.findings} engine="devices" />
+        <Troubleshoot r={r} />
+        <CopySummary
+          build={() =>
+            summarizeBlocks(
+              t.reportTitle,
+              [{ name: t.head, engine: "devices", result: r }],
+              lang,
+              { url: window.location.origin },
+            )
+          }
+        />
+      </Verdict>
+    </ResultViews>
   );
 }
 

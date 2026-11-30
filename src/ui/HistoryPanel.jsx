@@ -21,6 +21,9 @@ const TEXT = {
   fr: {
     title: "Historique",
     empty: "Aucune analyse enregistrée",
+    emptyTitle: "Aucune analyse pour l'instant",
+    emptyText:
+      "Les résultats de chaque diagnostic s'afficheront ici, enregistrés seulement sur ce PC.",
     start: "Lancer le diagnostic",
     first: "Une analyse enregistrée",
     since: (d) => `Depuis l'analyse du ${d}`,
@@ -41,6 +44,9 @@ const TEXT = {
   en: {
     title: "History",
     empty: "No analysis saved",
+    emptyTitle: "No analysis yet",
+    emptyText:
+      "The results of each diagnostic will show here, saved only on this PC.",
     start: "Run the diagnostic",
     first: "One analysis saved",
     since: (d) => `Since the analysis of ${d}`,
@@ -99,16 +105,28 @@ const Small = styled.p`
 
 // Page « Historique » sans analyse : la phrase, puis le bouton vers le
 // diagnostic, comme sur les autres pages.
+// Au centre : l'icône de la page, un titre, une phrase, puis le bouton.
 const Empty = styled.div`
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 20px;
+  align-items: center;
+  text-align: center;
+  padding: 56px 16px 0;
 
+  svg {
+    color: #22d3ee;
+  }
+  h2 {
+    margin: 14px 0 0;
+    font-size: 17px;
+    font-weight: 600;
+    color: #e6f6fb;
+  }
   p {
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.7;
+    margin: 6px 0 24px;
+    max-width: 40ch;
+    font-size: 14px;
+    line-height: 1.6;
     color: #8fb3c4;
   }
 `;
@@ -285,7 +303,23 @@ export default function HistoryPanel({ res, download, page }) {
       )}
       {!current && page ? (
         <Empty>
-          <p>{t.empty}</p>
+          <svg
+            viewBox="0 0 20 20"
+            width="32"
+            height="32"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3.5 10a6.5 6.5 0 1 0 2-4.7" />
+            <path d="M3.5 3.5v2.5H6" />
+            <path d="M10 6.5V10l2.5 1.5" />
+          </svg>
+          <h2>{t.emptyTitle}</h2>
+          <p>{t.emptyText}</p>
           <NeonButton onClick={() => navigate("/diagnostic")}>
             <span className="neon">{t.start}</span>
           </NeonButton>

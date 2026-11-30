@@ -40,7 +40,7 @@ import { summarizeBlocks } from "../lib/report.js";
 import { parseInstalledDrivers, DRIVER_CLASSES } from "../lib/drivers.js";
 import DriverUpdates from "../ui/DriverUpdates.jsx";
 import PartsToBuy from "../ui/PartsToBuy.jsx";
-import Fold from "../ui/Fold.jsx";
+import ResultViews from "../ui/ResultViews.jsx";
 import UpgradeSuggestions from "../ui/UpgradeSuggestions.jsx";
 import { gpuScore } from "../lib/goals.js";
 
@@ -117,7 +117,7 @@ const TEXT = {
     components: "Composants",
     reportTitle: "Slowfi — analyse du matériel",
     hardware: "Matériel",
-    detected: "Liste du matériel analysé",
+    detected: (n) => `Matériel analysé (${n})`,
     history: "Historique",
     results: "Résultats du diagnostic",
     noIssue: "Aucune anomalie détectée",
@@ -188,7 +188,7 @@ const TEXT = {
     components: "Components",
     reportTitle: "Slowfi — hardware analysis",
     hardware: "Hardware",
-    detected: "List of analyzed hardware",
+    detected: (n) => `Analyzed hardware (${n})`,
     history: "History",
     results: "Diagnostic results",
     noIssue: "No issue found",
@@ -418,6 +418,7 @@ export function HardwareResults({
     },
     lang,
   );
+  const inventory = useInventoryRows({ volumes, c, s, a });
   const upgrades = recommendUpgrades(
     {
       cpu: c?.cpu,
@@ -434,12 +435,11 @@ export function HardwareResults({
   );
 
   return (
-    <>
-      {/* Ce qui a été lu, replié d'office : le verdict passe en premier à
-          l'œil, la liste s'ouvre au besoin. */}
-      <Fold title={t.detected}>
-        <Inventory data={{ volumes, c, s, a }} />
-      </Fold>
+    // Le résultat d'office ; ce qui a été lu dans la seconde vue.
+    <ResultViews
+      label={t.detected(inventory.length)}
+      details={<Inventory rows={inventory} />}
+    >
       <Verdict $color={sev.color} gap={32} first={0}>
         <VerdictHead
           color={sev.color}
@@ -473,10 +473,9 @@ export function HardwareResults({
           })
         }
       />
-    </>
+    </ResultViews>
   );
 }
-
 
 /** Menu dépliant, fermé d'office. */
 
@@ -553,7 +552,8 @@ export const Table = styled.dl`
 `;
 
 /** Ce qui a été lu, partie par partie, sans jugement. */
-function Inventory({ data: { volumes, c, s, a } }) {
+// Lignes de la liste du matériel : [libellé, valeur].
+function useInventoryRows({ volumes, c, s, a }) {
   const { t } = useT();
   const { lang } = useLang();
   const n = (v, digits = 1) =>
@@ -714,6 +714,10 @@ function Inventory({ data: { volumes, c, s, a } }) {
     ]);
   }
 
+  return rows;
+}
+
+function Inventory({ rows }) {
   return (
     <>
       <Table>

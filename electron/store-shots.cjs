@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Captures d'écran pour le Microsoft Store (1366 × 768), dans une langue :
 //   SLOWFI_STORE_SHOTS=docs/store/screens SLOWFI_STORE_LANG=fr npx electron .
-// Accueil, résultats du diagnostic, capteurs, historique.
+// Accueil avec le test de débit terminé, résultats du diagnostic, capteurs,
+// mises à jour des pilotes, historique, dépannage.
 // Outil de développement : n'est pas inclus dans l'application publiée.
 // ─────────────────────────────────────────────────────────────────────────────
 const fs = require("node:fs");
@@ -25,6 +26,20 @@ module.exports = async function storeShots(win, dir, lang = "fr") {
   };
   const click = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.click()`);
 
+  const byText = (text) => `[...document.querySelectorAll("button")]
+    .find((b) => b.textContent.includes(${JSON.stringify(text)}))`;
+  const toTop = () => js(`document.getElementById("scroll-root").scrollTop = 0`);
+
+  // Accueil : le test de débit, résultats affichés.
+  await js(`${byText(lang === "en" ? "Test the connection" : "Tester la connexion")}?.click()`);
+  const done = lang === "en" ? "Look for improvements" : "Rechercher des améliorations";
+  for (let i = 0; i < 120; i++) {
+    if ((await js("document.body.innerText")).includes(done)) break;
+    await wait(500);
+  }
+  await wait(1200);
+  await toTop();
+  await wait(400);
   await shot("1-accueil");
 
   // Diagnostic complet : depuis le bouton de l'accueil, jusqu'au verdict.
@@ -33,7 +48,7 @@ module.exports = async function storeShots(win, dir, lang = "fr") {
     .find((b) => b.textContent.includes(${JSON.stringify(start)}))?.click()`);
   const verdict = lang === "en" ? "Hardware — " : "Matériel — ";
   for (let i = 0; i < 180; i++) {
-    if ((await js("document.body.innerText")).includes(verdict)) break;
+    if ((await js("document.body.textContent")).includes(verdict)) break;
     await wait(500);
   }
   await wait(1500);
@@ -51,6 +66,26 @@ module.exports = async function storeShots(win, dir, lang = "fr") {
   await wait(600);
   await shot("2-diagnostic");
 
+  // Mises à jour des pilotes (application seulement), une fois les
+  // recherches terminées, en haut de la zone visible.
+  const drivers = lang === "en" ? "Driver updates" : "Mises à jour des pilotes";
+  const busy = lang === "en" ? "Searching…" : "Recherche…";
+  for (let i = 0; i < 60; i++) {
+    if (!(await js("document.body.textContent")).includes(busy)) break;
+    await wait(500);
+  }
+  await js(`(() => {
+    const root = document.getElementById("scroll-root");
+    const head = [...root.querySelectorAll("*")].find(
+      (e) => e.children.length === 0 && e.textContent === ${JSON.stringify(drivers)},
+    );
+    if (!head) return;
+    const top = head.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    root.scrollTop += top - 40;
+  })()`);
+  await wait(600);
+  await shot("6-pilotes");
+
   // Capteurs, avec les lectures affichées.
   await click('a[href="/capteurs"]');
   await wait(9000);
@@ -62,4 +97,20 @@ module.exports = async function storeShots(win, dir, lang = "fr") {
   await click("button.run");
   await wait(600);
   await shot("4-historique");
+
+  // Dépannage : le Wi-Fi choisi, ses vérifications affichées.
+  await click('a[href="/depannage"]');
+  await wait(800);
+  await js(`${byText("Wi-Fi")}?.click()`);
+  await wait(1800);
+  // Les pastilles en haut de la zone visible, le résultat dessous.
+  await js(`(() => {
+    const root = document.getElementById("scroll-root");
+    const first = document.querySelector("button[aria-pressed]");
+    if (!first) return;
+    const top = first.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    root.scrollTop += top - 64;
+  })()`);
+  await wait(500);
+  await shot("5-depannage");
 };

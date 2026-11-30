@@ -12,7 +12,13 @@ import React, {
   useState,
 } from "react";
 import styled from "styled-components";
-import { Title, Lead, breathe } from "../ui/theme.js";
+import {
+  Title,
+  Lead,
+  breathe,
+  breatheSelected,
+  glowHover,
+} from "../ui/theme.js";
 import { useLang } from "../ui/i18n.jsx";
 import PasteStep from "../ui/PasteStep.jsx";
 import { Findings } from "../ui/verdict.jsx";
@@ -289,7 +295,11 @@ const Tile = styled.button`
   gap: 8px;
   padding: 9px 16px 9px 12px;
   border-radius: 999px;
-  border: 1.5px solid rgb(var(--accent-rgb) / 0.45);
+  /* Contour de 1,5 px à l'œil, et une lueur discrète à la couleur. */
+  border: 1px solid rgb(var(--accent-rgb) / 0.45);
+  box-shadow:
+    inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2),
+    0 0 6px rgb(var(--accent-rgb) / 0.15);
   background: transparent;
   color: #e0fbff;
   font-size: 14px;
@@ -309,15 +319,16 @@ const Tile = styled.button`
   &:focus-visible {
     border-color: var(--accent);
     background: rgb(var(--accent-rgb) / 0.05);
+    text-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.4);
     outline: none;
     animation: ${breathe} 1.8s ease-in-out infinite;
   }
   &[aria-pressed="true"] {
     color: var(--accent-light);
     border-color: var(--accent);
-    background: rgb(var(--accent-rgb) / 0.14);
-    text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.6);
-    animation: ${breathe} 1.8s ease-in-out infinite;
+    background: rgb(var(--accent-rgb) / 0.06);
+    text-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.4);
+    animation: ${breatheSelected} 1.8s ease-in-out infinite;
   }
   @media (prefers-reduced-motion: reduce) {
     &,
@@ -379,15 +390,31 @@ const Chips = styled.div`
     font-size: 13px;
     padding: 6px 14px;
     border-radius: 999px;
-    border: 1.5px solid #334155;
+    border: 1px solid #334155;
+    box-shadow: inset 0 0 0 1px rgb(51 65 85 / 0.5);
     background: none;
     color: #8fb3c4;
     cursor: pointer;
+    transition:
+      border-color 0.2s,
+      box-shadow 0.2s,
+      color 0.2s;
   }
-  button[aria-pressed="true"],
-  button:hover {
+  button {
+    --accent: #22d3ee;
+    --accent-light: #67e8f9;
+    --accent-rgb: 34 211 238;
+  }
+  button[aria-pressed="true"] {
     color: #e0fbff;
     border-color: #22d3ee;
+    box-shadow:
+      inset 0 0 0 1px rgb(34 211 238 / 0.35),
+      0 0 7px rgb(34 211 238 / 0.2);
+  }
+  /* Survol : même lueur vivante que les autres boutons. */
+  button {
+    ${glowHover}
   }
 `;
 

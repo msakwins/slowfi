@@ -174,6 +174,10 @@ const List = styled.ul`
     color: var(--accent);
     text-decoration: none;
   }
+  /* Deux liens côte à côte : un espace entre eux. */
+  a + a {
+    margin-left: 16px;
+  }
 `;
 
 /**

@@ -80,7 +80,7 @@ export function gradeConnection(m) {
       title: `Connexion instable (variation ${m.jitter} ms)`,
       detail:
         "Latence irrégulière, caractéristique d'interférences Wi-Fi ou d'un réseau encombré",
-      fix: "Changer de canal Wi-Fi, s'écarter des sources d'interférence (micro-ondes, box voisines), ou passer en filaire",
+      fix: "Changer de canal Wi-Fi, s'écarter des sources d'interférence (box voisines), ou passer en filaire",
     });
   }
 

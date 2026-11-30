@@ -24,9 +24,13 @@ const run = (cmd, args, env, shell = false) => {
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
+// Séquence filmée dans l'application : test de débit et diagnostic.
+const clip = path.join(os.tmpdir(), `slowfi-clip-${lang}`);
+run("npx electron .", [], { SLOWFI_CLIP: clip, SLOWFI_CLIP_LANG: lang }, true);
 run("npx electron electron/render-promo.cjs", [], {
   PROMO_LANG: lang,
   PROMO_OUT: frames,
+  PROMO_CLIP: clip,
 }, true);
 run(ffmpeg, [
   "-y",
@@ -45,4 +49,5 @@ run(ffmpeg, [
   out,
 ]);
 fs.rmSync(frames, { recursive: true, force: true });
+fs.rmSync(clip, { recursive: true, force: true });
 console.log(`ok ${out}`);

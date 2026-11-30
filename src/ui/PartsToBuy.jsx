@@ -95,7 +95,11 @@ const List = styled.ul`
     font-weight: 600;
     padding: 6px 14px;
     border-radius: 999px;
-    border: 1.5px solid rgb(var(--accent-rgb) / 0.75);
+    /* Contour de 1,5 px à l'œil, et une lueur discrète. */
+    border: 1px solid rgb(var(--accent-rgb) / 0.75);
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3),
+      0 0 7px rgb(var(--accent-rgb) / 0.2);
     color: var(--accent-light);
     text-decoration: none;
   }

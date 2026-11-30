@@ -143,27 +143,43 @@ export const Lead = styled.div`
 export const breathe = keyframes`
   0%, 100% {
     box-shadow:
-      0 0 0 1px rgb(var(--accent-rgb) / 0.45),
-      0 0 16px rgb(var(--accent-rgb) / 0.55);
+      inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+      0 0 10px rgb(var(--accent-rgb) / 0.32);
   }
   50% {
     box-shadow:
-      0 0 0 1px rgb(var(--accent-rgb) / 0.55),
-      0 0 22px rgb(var(--accent-rgb) / 0.7);
+      inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+      0 0 13px rgb(var(--accent-rgb) / 0.42);
   }
 `;
 const breatheNeon = keyframes`
   0%, 100% {
     box-shadow:
-      0 0 16px rgba(34, 211, 238, 0.5),
-      0 0 22px rgba(167, 139, 250, 0.45);
+      0 0 10px rgba(34, 211, 238, 0.32),
+      0 0 10px rgba(167, 139, 250, 0.32);
   }
   50% {
     box-shadow:
-      0 0 22px rgba(34, 211, 238, 0.65),
-      0 0 30px rgba(167, 139, 250, 0.6);
+      0 0 13px rgba(34, 211, 238, 0.42),
+      0 0 13px rgba(167, 139, 250, 0.42);
   }
 `;
+// Élément choisi (analyse, famille de pannes) : contour de 1,5 px à l'œil
+// (trait de 1 px doublé à l'intérieur) et halo plus discret que le survol
+// des boutons, qui respire doucement.
+export const breatheSelected = keyframes`
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+      0 0 10px rgb(var(--accent-rgb) / 0.32);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+      0 0 13px rgb(var(--accent-rgb) / 0.42);
+  }
+`;
+
 export const glowHover = css`
   &:hover:not(:disabled) {
     color: var(--accent-light);
@@ -171,14 +187,16 @@ export const glowHover = css`
     /* Fond à peine teinté : proche de l'état normal. */
     background: rgb(var(--accent-rgb) / 0.05);
     /* Texte néon, comme une analyse choisie. */
-    text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.6);
+    text-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.4);
     animation: ${breathe} 1.8s ease-in-out infinite;
   }
   /* Sans animation : le halo reste fixe. */
   @media (prefers-reduced-motion: reduce) {
     &:hover:not(:disabled) {
       animation: none;
-      box-shadow: 0 0 18px rgb(var(--accent-rgb) / 0.6);
+      box-shadow:
+        inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+        0 0 11px rgb(var(--accent-rgb) / 0.38);
     }
   }
 `;
@@ -186,13 +204,15 @@ export const glowHover = css`
 export const Button = styled.button`
   font: inherit;
   font-weight: 600;
-  padding: 11px 24px;
+  /* 1 px de plus qu'avec l'ancien contour de 2 px : même taille. */
+  padding: 12px 25px;
   border-radius: 999px;
   cursor: pointer;
   background: transparent;
-  /* Même épaisseur à l'écran que « Lancer le diagnostic » (2,5 px, affiché
-     2 px). */
-  border: 2px solid;
+  /* Contour de 1,5 px à l'œil : un trait de 1 px, doublé à l'intérieur d'un
+     trait à moitié transparent (box-shadow plus bas). Un vrai 1,5 px
+     s'affiche sur 1 px sur la plupart des écrans. */
+  border: 1px solid;
   transition:
     background 0.2s,
     border-color 0.2s,
@@ -215,6 +235,11 @@ export const Button = styled.button`
   color: ${(p) => (p.$primary ? "var(--accent)" : "#8fb3c4")};
   /* Contour bien visible au repos, le même partout. */
   border-color: ${(p) => (p.$primary ? "rgb(var(--accent-rgb) / 0.75)" : "#334155")};
+  /* Le bouton principal luit doucement, même sans survol. */
+  box-shadow: ${(p) =>
+    p.$primary
+      ? "inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35), 0 0 7px rgb(var(--accent-rgb) / 0.2)"
+      : "inset 0 0 0 1px rgb(51 65 85 / 0.5)"};
 
   ${glowHover}
   &:focus-visible {
@@ -269,9 +294,23 @@ export const NeonButton = styled.button`
   border-radius: 999px;
   cursor: pointer;
   color: #e0fbff;
+  position: relative;
   /* Contour aux trois couleurs : un dégradé sous un fond uni, découpé à la
-     bordure. */
-  border: 2.5px solid transparent;
+     bordure. 2 px, dont le pixel intérieur est atténué (::after) : 1,5 px à
+     l'œil, comme les autres boutons. */
+  border: 2px solid transparent;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    border: 1px solid rgb(2 6 23 / 0.5);
+    pointer-events: none;
+  }
+  /* Lueur au repos : cyan à gauche, violette à droite. */
+  box-shadow:
+    -6px 0 10px -6px rgba(34, 211, 238, 0.3),
+    6px 0 10px -6px rgba(167, 139, 250, 0.3);
   background:
     linear-gradient(#020617, #020617) padding-box,
     ${NEON} border-box;
@@ -286,6 +325,19 @@ export const NeonButton = styled.button`
 
   /* Survol : même respiration que les autres boutons, halo aux trois
      couleurs. */
+  /* Texte aux trois couleurs, dans leurs teintes claires (celles des autres
+     boutons) ; au survol, il s'allume comme eux. */
+  .neon {
+    background: linear-gradient(90deg, #67e8f9, #fb923c, #c4b5fd);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    transition: filter 0.2s;
+  }
+  &:hover:not(:disabled) .neon {
+    filter: drop-shadow(0 0 4px rgb(255 255 255 / 0.3));
+  }
   &:hover:not(:disabled) {
     background-image: linear-gradient(#060d1f, #060d1f), ${NEON};
     animation:

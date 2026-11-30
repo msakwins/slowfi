@@ -11,9 +11,24 @@
 // Tout le reste est automatique — l'analyse part dès que le résultat est collé,
 // sans bouton à presser.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { createPortal } from "react-dom";
 import styled from "styled-components";
-import { Command, Textarea, Ghost, Button, Pending } from "./theme.js";
+import {
+  Command,
+  Textarea,
+  Ghost,
+  Button,
+  Pending,
+  glowHover,
+} from "./theme.js";
 import { desktop, desktopSystem } from "./desktop.js";
 import { appScript } from "../lib/commands.js";
 import { useText, Segmented } from "./i18n.jsx";
@@ -185,10 +200,8 @@ const Copy = styled.button`
     background 0.2s,
     border-color 0.2s;
 
-  &:hover {
-    background: rgb(var(--accent-rgb) / 0.08);
-    border-color: rgb(var(--accent-rgb) / 0.8);
-  }
+  /* Survol : même lueur vivante que les autres boutons. */
+  ${glowHover}
   &:focus-visible {
     outline: none;
     box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.25);
@@ -229,6 +242,10 @@ const Empty = styled.p`
  *   children: (result: any) => React.ReactNode,
  * }} props
  */
+// Emplacement fourni par la page (à droite du titre) pour « Relancer
+// l'analyse », dans l'application.
+export const HeadSlot = createContext(null);
+
 export default function PasteStep({
   variants,
   placeholder,
@@ -255,6 +272,7 @@ export default function PasteStep({
   const [failed, setFailed] = useState(false);
   const pre = useRef(null);
   const t = useText(TEXT);
+  const slot = useContext(HeadSlot);
 
   // Le résultat se déduit du texte collé : pas d'état à synchroniser, pas de
   // bouton « Analyser ».
@@ -306,6 +324,17 @@ export default function PasteStep({
   };
 
   if (desktop) {
+    // Sur la page du diagnostic, le bouton se place à droite du titre.
+    if (slot)
+      return (
+        <>
+          {!running &&
+            createPortal(<Button onClick={run}>{t.rerun}</Button>, slot)}
+          {failed && <Empty>{t.failed}</Empty>}
+          {!running && raw.trim() && !result && <Empty>{empty}</Empty>}
+          {result && children && <div>{children(result)}</div>}
+        </>
+      );
     return (
       <>
         <Step>

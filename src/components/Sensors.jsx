@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from "react";
 import styled from "styled-components";
 import { Title, Lead, Button, SEVERITY } from "../ui/theme.js";
 import { useText } from "../ui/i18n.jsx";
-import { desktop } from "../ui/desktop.js";
+import { desktop, desktopSystem } from "../ui/desktop.js";
 import PartsToBuy from "../ui/PartsToBuy.jsx";
 import { recommendParts } from "../lib/parts.js";
 import { useLang } from "../ui/i18n.jsx";
@@ -225,58 +225,51 @@ const Rows = styled.ul`
   }
 `;
 
-// Une carte par composant : son nom, sa valeur en grand, une jauge à la
-// couleur de son niveau.
+// Une ligne par composant, sans cadre : son nom en entier (et le détail
+// dessous), une jauge fine, puis la valeur à la couleur de son niveau.
 const Cards = styled.ul`
-  margin: 12px 0 0;
+  margin: 10px 0 0;
   padding: 0;
   list-style: none;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 12px;
 
   li {
-    padding: 14px 16px 16px;
-    border-radius: 14px;
-    border: 1px solid #1e293b;
-    background: #0b1220;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px 72px;
+    align-items: center;
+    gap: 20px;
+    padding: 10px 0;
+    border-top: 1px solid #111a2e;
   }
   .name {
-    font-size: 13px;
-    color: #8fb3c4;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #cdeef6;
   }
-  .value {
-    font-size: 26px;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-    color: var(--level);
+  .sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #64748b;
   }
   .gauge {
-    height: 6px;
-    border-radius: 6px;
+    height: 4px;
+    border-radius: 4px;
     background: #111a2e;
     overflow: hidden;
   }
   .gauge div {
     height: 100%;
-    border-radius: 6px;
+    border-radius: 4px;
     background: var(--level);
-    box-shadow: 0 0 10px var(--level);
     transition: width 0.4s;
   }
-  .sub {
-    margin-top: 4px;
-    font-size: 12px;
-    line-height: 1.5;
-    color: #64748b;
+  .value {
+    text-align: right;
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--level);
   }
 `;
 
@@ -466,22 +459,24 @@ export default function Sensors() {
     </li>
   );
 
-  // Carte : jauge remplie à pct (0 à 100).
+  // Ligne : jauge remplie à pct (0 à 100) ; sans pct, la place reste vide.
   const card = (r, value, pct, sub) => (
     <li
       key={`${r.kind}-${r.name}`}
       style={{ "--level": SEVERITY[r.level]?.color ?? "#cdeef6" }}
     >
-      <span className="name" title={name(r)}>
+      <span className="name">
         {name(r)}
+        {sub && <span className="sub">{sub}</span>}
       </span>
-      <span className="value">{value}</span>
-      {pct != null && (
+      {pct != null ? (
         <span className="gauge" aria-hidden="true">
           <div style={{ width: `${Math.max(3, Math.min(100, pct))}%` }} />
         </span>
+      ) : (
+        <span />
       )}
-      {sub && <span className="sub">{sub}</span>}
+      <span className="value">{value}</span>
     </li>
   );
 
@@ -491,7 +486,7 @@ export default function Sensors() {
       <Lead>{t.lead}</Lead>
 
       {!data ? (
-        // Première lecture : des cartes vides à la place des vraies, pour
+        // Première lecture : des lignes vides à la place des vraies, pour
         // que la page ne grandisse pas à l'arrivée des valeurs.
         <>
           <Group>{t.temps}</Group>
@@ -499,8 +494,8 @@ export default function Sensors() {
             {[0, 1, 2, 3, 4].map((i) => (
               <li key={i}>
                 <span className="name">{i === 0 ? t.reading : " "}</span>
-                <span className="value">—</span>
                 <span className="gauge" aria-hidden="true" />
+                <span className="value">—</span>
               </li>
             ))}
           </Cards>
@@ -508,18 +503,16 @@ export default function Sensors() {
           <Cards aria-hidden="true">
             {[0, 1].map((i) => (
               <li key={i}>
-                <span className="name">{" "}</span>
-                <span className="value">—</span>
-                <span className="gauge" />
-                <span className="sub">
+                <span className="name">
                   {" "}
-                  <br />
-                  {" "}
-                  <br />
-                  {" "}
-                  <br />
-                  {" "}
+                  <span className="sub">
+                    {" "}
+                    <br />
+                    {" "}
+                  </span>
                 </span>
+                <span className="gauge" />
+                <span className="value">—</span>
               </li>
             ))}
           </Cards>
@@ -527,15 +520,14 @@ export default function Sensors() {
           <Cards aria-hidden="true">
             <li>
               <span className="name">{" "}</span>
-              <span className="value">—</span>
               <span className="gauge" />
+              <span className="value">—</span>
             </li>
           </Cards>
-          <Note>
-            {" "}
-            <br />
-            {" "}
-          </Note>
+          {/* La note de Windows, invisible : même hauteur qu'à l'arrivée. */}
+          {desktopSystem === "windows" && (
+            <Note style={{ visibility: "hidden" }}>{t.noFans}</Note>
+          )}
         </>
       ) : (
         <>

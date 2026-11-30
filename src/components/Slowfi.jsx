@@ -105,7 +105,11 @@ const DownloadLink = styled.a`
   font-weight: 600;
   padding: 7px 14px;
   border-radius: 999px;
-  border: 1.5px solid rgb(34 211 238 / 0.75);
+  /* Contour de 1,5 px à l'œil, et une lueur discrète. */
+  border: 1px solid rgb(34 211 238 / 0.75);
+  box-shadow:
+    inset 0 0 0 1px rgb(34 211 238 / 0.3),
+    0 0 7px rgb(34 211 238 / 0.2);
   color: #67e8f9;
   text-decoration: none;
   white-space: nowrap;

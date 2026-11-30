@@ -71,7 +71,7 @@ export const EN = {
       title: `Unstable connection (${v} ms variation)`,
       detail:
         "Irregular latency, typical of Wi-Fi interference or a congested network",
-      fix: "Change the Wi-Fi channel, move away from sources of interference (microwaves, neighbouring routers), or use a wired connection",
+      fix: "Change the Wi-Fi channel, move away from sources of interference (neighbouring routers), or use a wired connection",
     }),
     "healthy-excellent": () => ({
       title: "Excellent connection",

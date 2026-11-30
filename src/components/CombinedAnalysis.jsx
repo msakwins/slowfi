@@ -17,7 +17,14 @@ import React, {
 } from "react";
 import styled from "styled-components";
 import { useLang } from "../ui/i18n.jsx";
-import { Subtitle, NeonButton, Lead, breathe } from "../ui/theme.js";
+import {
+  Subtitle,
+  NeonButton,
+  Lead,
+  breathe,
+  breatheSelected,
+} from "../ui/theme.js";
+import Facts from "../ui/Facts.jsx";
 import { diagnosticIntro } from "../lib/intro.js";
 import { Unfold } from "../ui/verdict.jsx";
 import PasteStep from "../ui/PasteStep.jsx";
@@ -87,9 +94,26 @@ const TEXT = {
       results: "Résultats",
     },
     step: (n) => `Étape ${n}`,
-    // Progression, dans l'application.
-    reading: "Lecture en cours",
-    done: "Analysé",
+    // Progression, dans l'application : ce que chaque analyse lit, tour à
+    // tour, puis « Vérifié ».
+    reading: {
+      network: [
+        "Lecture de la carte réseau…",
+        "Mesure du signal…",
+        "Lecture du débit du lien…",
+      ],
+      hardware: [
+        "Lecture des disques…",
+        "Lecture de l'espace libre…",
+        "Lecture des pilotes…",
+      ],
+      devices: [
+        "Recherche des appareils…",
+        "Lecture des entrées et sorties audio…",
+        "Lecture des services Windows…",
+      ],
+    },
+    done: "Vérifié",
     nothing: "Rien de reconnu",
     // Résumé : une pastille par niveau.
     none: "Aucun problème détecté",
@@ -133,8 +157,24 @@ const TEXT = {
       results: "Results",
     },
     step: (n) => `Step ${n}`,
-    reading: "Reading",
-    done: "Analyzed",
+    reading: {
+      network: [
+        "Reading the network card…",
+        "Measuring the signal…",
+        "Reading the link speed…",
+      ],
+      hardware: [
+        "Reading the drives…",
+        "Reading free space…",
+        "Reading the drivers…",
+      ],
+      devices: [
+        "Looking for devices…",
+        "Reading audio inputs and outputs…",
+        "Reading Windows services…",
+      ],
+    },
+    done: "Checked",
     nothing: "Nothing recognized",
     none: "No issue found",
     problems: (n) => (n > 1 ? "problems found" : "problem found"),
@@ -173,8 +213,10 @@ const Chip = styled.button`
   padding: 9px 18px;
   border-radius: 999px;
   cursor: pointer;
-  /* Non choisi : neutre, sans couleur. */
-  border: 1.5px solid #334155;
+  /* Non choisi : neutre, sans couleur. Contour de 1,5 px à l'œil : un trait
+     de 1 px doublé à l'intérieur d'un trait à moitié transparent. */
+  border: 1px solid #334155;
+  box-shadow: inset 0 0 0 1px rgb(51 65 85 / 0.5);
   background: transparent;
   color: #64748b;
   transition:
@@ -188,16 +230,17 @@ const Chip = styled.button`
     color: var(--accent-light);
     border-color: rgb(var(--accent-rgb) / 0.6);
     background: rgb(var(--accent-rgb) / 0.04);
+    text-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.4);
     animation: ${breathe} 1.8s ease-in-out infinite;
   }
   /* Choisi : néon de la section, contour vif et halo. */
   &[aria-pressed="true"] {
     color: var(--accent-light);
-    background: rgb(var(--accent-rgb) / 0.14);
+    background: rgb(var(--accent-rgb) / 0.06);
     border-color: var(--accent);
-    text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.6);
-    /* Même halo vivant que les boutons au survol. */
-    animation: ${breathe} 1.8s ease-in-out infinite;
+    text-shadow: 0 0 6px rgb(var(--accent-rgb) / 0.4);
+    /* Halo vivant, plus discret que le survol. */
+    animation: ${breatheSelected} 1.8s ease-in-out infinite;
   }
   @media (prefers-reduced-motion: reduce) {
     &,
@@ -205,7 +248,9 @@ const Chip = styled.button`
       animation: none;
     }
     &[aria-pressed="true"] {
-      box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.55);
+      box-shadow:
+        inset 0 0 0 1px rgb(var(--accent-rgb) / 0.35),
+        0 0 11px rgb(var(--accent-rgb) / 0.38);
     }
   }
   &:focus-visible {
@@ -230,30 +275,14 @@ const Pick = styled.p`
   color: #8fb3c4;
 `;
 
-// Une analyse dans les résultats : son nom, et sur la même ligne, à droite,
-// sa liste repliable (détails, matériel, périphériques).
+// Une analyse dans les résultats : son nom, puis le choix entre le résultat
+// et ce qui a été lu (ResultViews).
 const Group = styled.section`
   position: relative;
   margin-top: 44px;
 
-  /* Sous la ligne de titre : 24 px, liste ouverte (avant la liste) comme
-     fermée (avant le verdict : 8 + 16). */
   > h3 {
     margin-bottom: 8px;
-  }
-  > .fold > button {
-    position: absolute;
-    top: 4px;
-    right: 0;
-    margin: 0;
-  }
-  > .fold > .fold-body {
-    margin: 26px 0 0 !important;
-  }
-  /* Sous la liste (ouverte ou fermée) : le verdict suit de près, au lieu
-     de son grand espace habituel. */
-  > .fold + * > .inner {
-    padding-top: 16px !important;
   }
 `;
 
@@ -332,6 +361,13 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
   const [res, setRes] = useState(null);
   // Lecture en cours (application) : pour la progression par analyse.
   const [reading, setReading] = useState(false);
+  // Étape affichée pendant la lecture, toutes les 1,2 s.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!reading) return;
+    const id = setInterval(() => setTick((n) => n + 1), 1200);
+    return () => clearInterval(id);
+  }, [reading]);
 
   const variants = useMemo(() => {
     const win = [
@@ -432,7 +468,13 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
     <>
       {/* Introduction accordée aux analyses choisies. */}
       {/* Rien de choisi : la consigne prend la place de l'introduction. */}
-      <Lead>{diagnosticIntro(chosen, lang) ?? t.none}</Lead>
+      {/* Application, analyse lancée : la progression suit l'introduction de
+          plus près (20 px avec la marge de la liste). */}
+      <Lead
+        style={desktop && phase === "command" ? { marginBottom: 12 } : undefined}
+      >
+        {diagnosticIntro(chosen, lang) ?? t.none}
+      </Lead>
       {/* Application, analyse lancée : les choix laissent la place à la
           progression, qui nomme déjà chaque analyse. */}
       {!(desktop && phase === "command") && (
@@ -520,11 +562,18 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
                     ) : null}
                   </span>
                   <strong>{t.labels[k]}</strong>
-                  <span className="state">{t[state]}</span>
+                  <StepText
+                    text={
+                      state === "reading"
+                        ? t.reading[k][tick % t.reading[k].length]
+                        : t[state]
+                    }
+                  />
                 </li>
               );
             })}
           </Progress>
+          {reading && <Facts />}
           <PasteStep
             key={keys.join("+")}
             variants={variants}
@@ -682,9 +731,52 @@ const Progress = styled.ul`
     font-weight: 600;
     min-width: 120px;
   }
+  /* Le texte d'état : le nouveau glisse depuis la gauche en se dévoilant,
+     l'ancien s'efface sur place. */
   .state {
+    display: inline-grid;
     color: #8fb3c4;
     font-size: 14px;
+    white-space: nowrap;
+  }
+  .state > span {
+    grid-area: 1 / 1;
+  }
+  .state .in {
+    -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+    mask-image: linear-gradient(90deg, #000 40%, transparent 60%);
+    -webkit-mask-size: 250% 100%;
+    mask-size: 250% 100%;
+    animation: step-in 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .state .out {
+    animation: step-out 0.45s ease forwards;
+  }
+  li[data-state="done"] .state {
+    color: #cdeef6;
+  }
+  @keyframes step-in {
+    from {
+      opacity: 0;
+      transform: translateX(-12px);
+      -webkit-mask-position: 100% 0;
+      mask-position: 100% 0;
+    }
+    40% {
+      opacity: 1;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      -webkit-mask-position: 0 0;
+      mask-position: 0 0;
+    }
+  }
+  @keyframes step-out {
+    to {
+      opacity: 0;
+      filter: blur(2px);
+    }
   }
   @keyframes spin {
     to {
@@ -693,11 +785,43 @@ const Progress = styled.ul`
   }
   @media (prefers-reduced-motion: reduce) {
     li,
-    li[data-state="reading"] .mark {
+    li[data-state="reading"] .mark,
+    .state .in,
+    .state .out {
       animation: none;
+    }
+    .state .in {
+      -webkit-mask-image: none;
+      mask-image: none;
+    }
+    .state .out {
+      display: none;
     }
   }
 `;
+
+// Texte d'état d'une ligne : à chaque changement, l'ancien texte reste le
+// temps de s'effacer pendant que le nouveau arrive.
+function StepText({ text }) {
+  const [shown, setShown] = useState({ cur: text, prev: null, n: 0 });
+  useEffect(() => {
+    setShown((s) =>
+      s.cur === text ? s : { cur: text, prev: s.cur, n: s.n + 1 },
+    );
+  }, [text]);
+  return (
+    <span className="state">
+      {shown.prev && (
+        <span key={`o${shown.n}`} className="out" aria-hidden="true">
+          {shown.prev}
+        </span>
+      )}
+      <span key={`i${shown.n}`} className="in">
+        {shown.cur}
+      </span>
+    </span>
+  );
+}
 
 // Résumé : une pastille par niveau présent, teintée à sa couleur (rouge pour
 // les problèmes, orange pour les points à surveiller) ; verte s'il n'y a rien.
