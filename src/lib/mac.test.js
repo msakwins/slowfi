@@ -78,8 +78,16 @@ describe("comparaison avec le test de débit", () => {
 
   it("désigne la ligne quand le Wi-Fi a de la marge", () => {
     const fast = diagnose(parseWifi(WIFI_MAC)); // ~195 Mb/s possibles
-    const r = compareWithLine(fast, 40);
+    const r = compareWithLine(fast, 120);
     expect(r.findings[0].id).toBe("line-limits");
+  });
+
+  it("signale un test ralenti par autre chose, bien sous le Wi-Fi", () => {
+    const fast = diagnose(parseWifi(WIFI_MAC)); // ~195 Mb/s possibles
+    const r = compareWithLine(fast, 40);
+    expect(r.findings[0].id).toBe("measured-low");
+    expect(r.severity).not.toBe("ok");
+    expect(r.findings.some((f) => f.id === "healthy")).toBe(false);
   });
 
   it("passe un Wi-Fi sain en « à surveiller » s'il plafonne", () => {

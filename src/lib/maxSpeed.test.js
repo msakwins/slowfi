@@ -6,6 +6,7 @@ import {
   parseEthernetPorts,
   cardMax,
   maxSpeed,
+  parseRssi,
 } from "./maxSpeed.js";
 
 const FR = `
@@ -20,6 +21,7 @@ const FR = `
     Réception (Mbits/s)    : 780
     Transmission (Mbits/s)   : 936
     Signal                 : 69%
+    Rssi                   : -62
 
 Nom de l’interface : Wi-Fi
 
@@ -123,6 +125,19 @@ describe("maxSpeed", () => {
     expect(m.slowest).toBe("router");
     // Port 2,5 Gb/s : plus rapide que le Wi-Fi actuel.
     expect(m.wired).toBe(2350);
+  });
+
+  it("lit la puissance du signal", () => {
+    expect(parseRssi(FR)).toBe(-62);
+    expect(parseRssi("Signal : 80%")).toBe(null);
+  });
+
+  it("donne le débit réel attendu ici, près de la box et en Ethernet", () => {
+    const m = maxSpeed(FR, { ssid: "Maison_5GHz", linkRate: 1053, estimatedReal: 527 });
+    expect(m.rssi).toBe(-62);
+    expect(m.real).toBe(527);
+    expect(m.nearReal).toBe(867);
+    expect(m.portReal).toBe(940);
   });
 
   it("ne dit rien sans aucune de ces lectures", () => {

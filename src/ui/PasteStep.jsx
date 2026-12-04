@@ -255,6 +255,8 @@ export default function PasteStep({
   manualProps,
   onResult,
   onRunning,
+  steps,
+  onStep,
   quiet,
   children,
 }) {
@@ -293,7 +295,22 @@ export default function PasteStep({
     onRunning?.(true);
     setFailed(false);
     try {
-      const out = await desktop.run(appScript(system, command));
+      let out = "";
+      if (steps?.length) {
+        // Application : une lecture après l'autre, chacune annoncée, puis
+        // l'analyse de l'ensemble.
+        for (const s of steps) onStep?.(s.key, "waiting");
+        for (const s of steps) {
+          onStep?.(s.key, "reading");
+          const part = await desktop.run(appScript(system, s.variants[system]));
+          out += `${part}
+
+`;
+          onStep?.(s.key, "read");
+        }
+      } else {
+        out = await desktop.run(appScript(system, command));
+      }
       setRaw(out);
       setFailed(!out.trim());
     } finally {

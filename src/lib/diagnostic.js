@@ -134,7 +134,7 @@ export function diagnose(d) {
     findings.push({
       level: "warning",
       id: "low-link-5ghz",
-      title: "Débit de lien bas malgré un bon signal en 5 GHz",
+      title: "Débit bas malgré un bon signal en 5 GHz",
       detail:
         "Causes possibles : largeur de canal réduite (20 MHz), canal encombré ou pilote Wi-Fi obsolète",
       fix: "Mettre à jour le pilote de la carte Wi-Fi, et vérifier la largeur de canal (80 MHz) dans la box",
@@ -145,9 +145,8 @@ export function diagnose(d) {
   if (findings.length === 0) {
     findings.push({
       id: "healthy",
-      title: "Configuration Wi-Fi saine",
-      detail: "Bande, signal et débit de lien sans anomalie",
-      fix: "Pour le débit maximum, passer en filaire (Ethernet)",
+      title: "Aucun problème détecté",
+      detail: "Bande, signal et vitesse de connexion sans anomalie",
     });
   }
 
@@ -245,6 +244,9 @@ const WIFI_LIMIT_RATIO = 0.8;
 // Nettement au-dessus du débit estimé, le test n'est pas passé par ce Wi-Fi
 // (câble, autre appareil) : la comparaison n'a pas de sens.
 const OTHER_LINK_RATIO = 1.25;
+// Sous 40 % de ce que le Wi-Fi permet, le test a été ralenti par autre chose
+// (autre appareil, téléchargement, box).
+const MEASURED_LOW_RATIO = 0.4;
 
 /**
  * Confronte le débit mesuré par le test à ce que le Wi-Fi peut porter, et
@@ -281,6 +283,17 @@ export function compareWithLine(wifi, download) {
         "Le test atteint presque le maximum du lien Wi-Fi : la ligne peut sans doute aller plus vite, mais le Wi-Fi ne transporte pas davantage",
       fix: "Pour profiter de tout le débit de la ligne, passer en 5 GHz, se rapprocher de la box, ou relier l'appareil par câble Ethernet",
     };
+  } else if (measured < capacity * MEASURED_LOW_RATIO) {
+    if (severity === "ok") severity = "warning";
+    finding = {
+      level: "warning",
+      id: "measured-low",
+      vars,
+      title: `Test à ${measured} Mb/s, Wi-Fi capable de ${capacity}`,
+      detail:
+        "Autre chose utilisait la connexion pendant le test : un autre appareil, un jeu, une mise à jour ou la box",
+      fix: "Refaire le test avec les autres appareils et les launchers en pause. Toujours bas : redémarrer la box",
+    };
   } else {
     finding = {
       id: "line-limits",
@@ -301,7 +314,12 @@ export function compareWithLine(wifi, download) {
     findings: [
       finding,
       ...wifi.findings.filter(
-        (f) => !(finding.id === "wifi-limits-line" && f.id === "healthy"),
+        (f) =>
+          !(
+            (finding.id === "wifi-limits-line" ||
+              finding.id === "measured-low") &&
+            f.id === "healthy"
+          ),
       ),
     ],
   };

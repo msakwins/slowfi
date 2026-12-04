@@ -52,6 +52,7 @@ const mainGpu = (gpus) =>
     .filter(Boolean)
     .sort((a, b) => (gpuScore(b) ?? 0) - (gpuScore(a) ?? 0))[0] ?? null;
 import { recommendParts } from "../lib/parts.js";
+import { useBiosChecked } from "../ui/biosCheck.js";
 import { recommendUpgrades } from "../lib/upgrades.js";
 import { localize } from "../lib/en.js";
 import { nvidiaVersion } from "../lib/vendors.js";
@@ -362,16 +363,16 @@ export function analyzeHardware(raw) {
 const RANK = { problem: 0, warning: 1, ok: 2 };
 
 /** Blocs de résultats du matériel, suivis du résumé à copier. */
-export function HardwareResults({
-  data: {
+export function HardwareResults({ data }) {
+  // Le dernier BIOS du constructeur, quand il peut être lu (ASUS).
+  const {
     volumes,
     components: c,
     system: s,
     activity: a,
     events: ev,
     drivers = [],
-  },
-}) {
+  } = useBiosChecked(data);
   const { t, label } = useT();
   const { lang } = useLang();
 

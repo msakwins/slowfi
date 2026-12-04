@@ -60,6 +60,12 @@ const List = styled.ul`
     font-weight: 700;
     color: #cdeef6;
   }
+  .gain {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #cdeef6;
+  }
   .reason,
   .meta {
     margin-top: 4px;
@@ -120,7 +126,7 @@ const Note = styled.p`
 
 /**
  * @param {{
- *   parts: { id:string, title:string, reason:string, query:string|null, price:[number,number]|null }[],
+ *   parts: { id:string, title:string, gain?:string, reason:string, query:string|null, price:[number,number]|null }[],
  *   kind?: "parts"|"upgrades",
  * }} props
  */
@@ -136,6 +142,8 @@ export default function PartsToBuy({ parts, kind = "parts", bare = false }) {
         {parts.map((p) => (
           <li key={p.id}>
             <div className="title">{p.title}</div>
+            {/* Ce que la suggestion apporte, en une phrase. */}
+            {p.gain && <div className="gain">{p.gain}</div>}
             <div className="reason">{p.reason}</div>
             {p.query && (
               <>

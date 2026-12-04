@@ -10,8 +10,8 @@
 // Une machine en filaire n'a pas de Wi-Fi actif : la sortie le dit, et la
 // page renvoie alors aux vérifications Ethernet et câblage.
 // ─────────────────────────────────────────────────────────────────────────────
-import ResultViews from "../ui/ResultViews.jsx";
 import React, { useEffect, useRef } from "react";
+import styled from "styled-components";
 import {
   parseWifi,
   isWired,
@@ -37,6 +37,13 @@ import { windowsCommand, macCommand } from "../lib/commands.js";
 import EthernetCheck from "./EthernetCheck.jsx";
 import WifiManual from "./WifiManual.jsx";
 
+// Premier constat à 16 px du statut (au lieu de 26).
+const Tight = styled.div`
+  > :first-child {
+    margin-top: 0;
+  }
+`;
+
 const TEXT = {
   fr: {
     details: "Détails de la connexion",
@@ -49,7 +56,7 @@ const TEXT = {
     radio: "Norme",
     signal: "Signal",
     channel: "Canal",
-    link: "Débit de lien",
+    link: "Débit",
     real: "Débit réel estimé",
     measured: "Débit mesuré",
     wiredHead: "Connexion filaire",
@@ -94,22 +101,23 @@ export function analyzeWifi(raw) {
   }
   // Débit maximum possible (Windows) : la carte, la box, le port Ethernet.
   const linkRate = d.rx || d.tx || null;
-  return {
-    ...diagnose(d),
-    max: maxSpeed(raw, {
-      ssid: d.ssid,
-      linkRate,
-      estimatedReal: estimateRealThroughput(linkRate),
-    }),
-  };
+  const result = diagnose(d);
+  const max = maxSpeed(raw, {
+    ssid: d.ssid,
+    linkRate,
+    estimatedReal: estimateRealThroughput(linkRate),
+  });
+  return { ...result, max };
 }
 
 // Commandes de lecture du Wi-Fi, reprises par l'analyse complète.
 export const WIFI_COMMANDS = {
   // La carte (normes prises en charge), la box connectée (norme annoncée) et
-  // les vitesses du port Ethernet, pour le débit maximum possible.
+  // les vitesses du port Ethernet, pour le débit maximum possible. Puis la
+  // version de Windows, le processeur et le boîtier : la carte Wi-Fi à
+  // conseiller en dépend.
   windows:
-    "netsh wlan show interfaces; netsh wlan show drivers; netsh wlan show networks mode=bssid; Get-NetAdapterAdvancedProperty -RegistryKeyword '*SpeedDuplex' -ErrorAction SilentlyContinue | Select-Object InterfaceDescription,ValidDisplayValues | ConvertTo-Json -Compress",
+    "netsh wlan show interfaces; netsh wlan show drivers; netsh wlan show networks mode=bssid; Get-NetAdapterAdvancedProperty -RegistryKeyword '*SpeedDuplex' -ErrorAction SilentlyContinue | Select-Object InterfaceDescription,ValidDisplayValues | ConvertTo-Json -Compress; [pscustomobject]@{SlowfiBuild=(Get-CimInstance Win32_OperatingSystem).BuildNumber; SlowfiCpu=@(Get-CimInstance Win32_Processor)[0].Manufacturer; SlowfiBattery=@(Get-CimInstance Win32_Battery).Count; SlowfiChassis=((Get-CimInstance Win32_SystemEnclosure).ChassisTypes -join ',')} | Format-List",
   mac: "system_profiler SPAirPortDataType",
   // Sortie en anglais quelle que soit la langue du système, au format « terse ».
   linux:
@@ -137,46 +145,38 @@ export function WifiResult({ parsed, download }) {
 
   const result = compareWithLine(parsed, download);
   const sev = SEVERITY[result.severity];
-  // Comme le matériel : le résultat, ou les valeurs lues et le débit maximum
-  // possible.
+  // Le résultat, puis les valeurs lues et le débit maximum, sur la même vue.
+  // Espacements resserrés : statut à 16 px du titre, constat à 16 px du
+  // statut, puis 20 px jusqu'aux valeurs.
   return (
-    <ResultViews
-      label={t.details}
-      details={
-        <>
-          <StatGrid $cols={4} $border>
-            <StatCell
-              k={t.band}
-              value={
-                lang === "fr" ? result.band?.replace(".", ",") : result.band
-              }
-            />
-            <StatCell k={t.radio} value={result.radio} />
-            <StatCell k={t.signal} value={result.signal} unit="%" />
-            <StatCell k={t.channel} value={result.channel} />
-          </StatGrid>
-          {/* Les deux débits côte à côte : ce que le Wi-Fi peut porter,
-                    et ce que le test a obtenu. */}
-          <StatGrid $cols={result.measured != null ? 3 : 2}>
-            <StatCell k={t.link} value={result.linkRate} unit="Mb/s" />
-            <StatCell k={t.real} value={result.estimatedReal} unit="Mb/s" />
-            {result.measured != null && (
-              <StatCell k={t.measured} value={result.measured} unit="Mb/s" />
-            )}
-          </StatGrid>
-          {parsed.max && <MaxSpeed max={parsed.max} download={download} />}
-        </>
-      }
-    >
-      <Verdict $color={sev.color} gap={32} first={0}>
-        <VerdictHead color={sev.color} tag={result.ssid}>
-          {SEVERITY_LABEL[lang][result.severity]}
-        </VerdictHead>
-        <div>
-          <Findings findings={result.findings} engine="wifi" />
-        </div>
-      </Verdict>
-    </ResultViews>
+    <Verdict $color={sev.color} gap={8} first={0}>
+      <VerdictHead color={sev.color} tag={result.ssid}>
+        {SEVERITY_LABEL[lang][result.severity]}
+      </VerdictHead>
+      <Tight>
+        <Findings findings={result.findings} engine="wifi" />
+      </Tight>
+      <div style={{ marginTop: 20 }}>
+        <StatGrid $cols={4} $border>
+          <StatCell
+            k={t.band}
+            value={lang === "fr" ? result.band?.replace(".", ",") : result.band}
+          />
+          <StatCell k={t.radio} value={result.radio} />
+          <StatCell k={t.signal} value={result.signal} unit="%" />
+          <StatCell k={t.channel} value={result.channel} />
+        </StatGrid>
+        {/* Les deux débits côte à côte : ce que le Wi-Fi peut porter,
+                        et ce que le test a obtenu. */}
+        <StatGrid $cols={result.measured != null ? 2 : 1}>
+          <StatCell k={t.real} value={result.estimatedReal} unit="Mb/s" />
+          {result.measured != null && (
+            <StatCell k={t.measured} value={result.measured} unit="Mb/s" />
+          )}
+        </StatGrid>
+        {parsed.max && <MaxSpeed max={parsed.max} />}
+      </div>
+    </Verdict>
   );
 }
 

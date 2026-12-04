@@ -129,9 +129,35 @@ export function recommendUpgrades(data, lang = "fr") {
         cpu.cores != null
           ? ` (${spec(cpu.cores, cpu.threads, !en)})`
           : "";
+      // Gain : cœurs, plus un tiers par thread supplémentaire (Hyper-Threading,
+      // SMT), arrondi à la dizaine.
+      const power = (c, t) => c + 0.3 * (t - c);
+      const [upC, upT] = up.spec;
+      const cores = cpu.cores ?? cpu.threads;
+      const threads = cpu.threads ?? cores;
+      const pct =
+        cores != null
+          ? Math.max(
+              10,
+              Math.round(((power(upC, upT) / power(cores, threads) - 1) * 100) / 10) * 10,
+            )
+          : null;
+      const from =
+        cores == null
+          ? null
+          : upC > cores
+            ? en
+              ? `from ${cores} to ${upC} cores`
+              : `de passer de ${cores} à ${upC} cœurs`
+            : en
+              ? `from ${threads} to ${upT} threads`
+              : `de passer de ${threads} à ${upT} threads`;
       out.push({
         id: "cpu",
         title: en ? `Processor: ${up.model}` : `Processeur : ${up.model}`,
+        gain: en
+          ? `Replacing the processor with a ${up.model} would go ${from ?? "to a faster model"}, without changing the motherboard.${pct ? ` About ${pct}% more power in recent games, video export and compression, and fewer slowdowns with apps open in the background.` : ""}`
+          : `Le remplacement du processeur par un ${up.model} permettrait ${from ?? "un gain de puissance"}, sans changer de carte mère.${pct ? ` Environ ${pct} % de puissance en plus dans les jeux récents, l'export vidéo et la compression, et moins de ralentissements avec des applications ouvertes en arrière-plan.` : ""}`,
         reason: en
           ? `Current processor: ${current}${now}. The ${up.model} (${spec(...up.spec, false)}) is compatible with the existing motherboard`
           : `Processeur actuel : ${current}${now}. Le ${up.model} (${spec(...up.spec, true)}) est compatible avec la carte mère existante`,
@@ -161,9 +187,12 @@ export function recommendUpgrades(data, lang = "fr") {
       out.push({
         id: "system-ssd",
         title: en ? "System drive: SSD" : "Disque système : SSD",
+        gain: en
+          ? "Moving Windows to an SSD would greatly reduce startup and app loading times."
+          : "Le passage de Windows sur un SSD permettrait de réduire nettement le temps de démarrage et d'ouverture des applications.",
         reason: en
-          ? "Windows is installed on a hard drive. An SSD greatly reduces startup and loading times"
-          : "Windows est installé sur un disque dur. Un SSD réduit fortement les temps de démarrage et de chargement",
+          ? "Windows is installed on a hard drive"
+          : "Windows est installé sur un disque dur",
         query: `SSD SATA 2,5" ${size === 1000 ? "1 To" : "500 Go"}`,
         price: PRICES[`sata-${size}`],
       });
@@ -178,9 +207,12 @@ export function recommendUpgrades(data, lang = "fr") {
           title: en
             ? "System drive: free up space"
             : "Disque système : libérer de l'espace",
+          gain: en
+            ? "Freeing up space would let the SSD regain its performance and Windows install its updates."
+            : "Libérer de l'espace permettrait au SSD de retrouver ses performances et à Windows d'installer ses mises à jour.",
           reason: en
-            ? `${freeGB} GB free out of ${sizeGB} GB (${pct}%). A nearly full SSD loses performance. Recommended: Disk Cleanup including system files, removal of unused programs, transfer of large files to another drive`
-            : `${freeGB} Go libres sur ${sizeGB} Go (${pct} %). Un SSD saturé perd en performances. Actions recommandées : Nettoyage de disque avec les fichiers système, désinstallation des programmes inutilisés, transfert des fichiers volumineux vers un autre disque`,
+            ? `${freeGB} GB free out of ${sizeGB} GB (${pct}%). Recommended: Disk Cleanup including system files, removal of unused programs, transfer of large files to another drive`
+            : `${freeGB} Go libres sur ${sizeGB} Go (${pct} %). Actions recommandées : Nettoyage de disque avec les fichiers système, désinstallation des programmes inutilisés, transfert des fichiers volumineux vers un autre disque`,
           query: null,
           price: null,
         });
@@ -191,9 +223,12 @@ export function recommendUpgrades(data, lang = "fr") {
         out.push({
           id: "system-bigger",
           title: en ? "System drive: 1 TB SSD" : "Disque système : SSD de 1 To",
+          gain: en
+            ? "A bigger SSD would free up space for Windows and its updates, and avoid the slowdowns of a nearly full drive."
+            : "Un SSD plus grand permettrait de libérer de l'espace pour Windows et ses mises à jour, et d'éviter les ralentissements d'un disque presque plein.",
           reason: en
-            ? `${freeGB} GB free out of ${sizeGB} GB (${pct}%). A nearly full SSD loses performance and holds back Windows updates. Alternative at no cost: migrate Windows to another drive in the PC with enough free space`
-            : `${freeGB} Go libres sur ${sizeGB} Go (${pct} %). Un SSD saturé perd en performances et freine les mises à jour de Windows. Alternative sans achat : migrer Windows vers un autre disque du PC disposant d'espace libre`,
+            ? `${freeGB} GB free out of ${sizeGB} GB (${pct}%). Alternative at no cost: migrate Windows to another drive in the PC with enough free space`
+            : `${freeGB} Go libres sur ${sizeGB} Go (${pct} %). Alternative sans achat : migrer Windows vers un autre disque du PC disposant d'espace libre`,
           query:
             kind === "nvme" ? "SSD NVMe M.2 1 To" : 'SSD SATA 2,5" 1 To',
           price: PRICES[`${kind}-1000`],
@@ -221,6 +256,9 @@ export function recommendUpgrades(data, lang = "fr") {
     out.push({
       id: "memory-more",
       title: en ? `Memory: ${target} GB` : `Mémoire : ${target} Go`,
+      gain: en
+        ? `Adding memory (${target} GB in total) would let more apps run at the same time without slowing down.`
+        : `L'ajout de mémoire (${target} Go au total) permettrait d'ouvrir plus d'applications en même temps sans ralentissement.`,
       reason: full
         ? en
           ? `${data.memoryPct}% of ${totalGB} GB in use during the analysis. When memory is saturated, Windows relies on the disk, which is much slower`
@@ -252,6 +290,9 @@ export function recommendUpgrades(data, lang = "fr") {
     out.push({
       id: "wifi",
       title: en ? "Wi-Fi: Wi-Fi 6 adapter" : "Wi-Fi : adaptateur Wi-Fi 6",
+      gain: en
+        ? "Replacing the Wi-Fi 4 adapter with a Wi-Fi 6 adapter would go beyond 500 Mb/s."
+        : "Le remplacement de l'adaptateur Wi-Fi 4 par un adaptateur Wi-Fi 6 permettrait de dépasser 500 Mb/s.",
       reason: en
         ? `Current adapter: ${wifi.name} (Wi-Fi 4), limited to about 150 to 300 Mb/s`
         : `Adaptateur actuel : ${wifi.name} (Wi-Fi 4), limité à environ 150 à 300 Mb/s`,

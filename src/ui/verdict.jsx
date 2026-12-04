@@ -215,8 +215,7 @@ const FindingCard = styled.div`
     color: var(--accent);
     vertical-align: -0.15em;
     margin-right: 8px;
-  }
-`;
+  }`;
 
 // Nombres écrits selon la langue (« 232,3 » en français), sans séparateur
 // de milliers pour que les années restent lisibles (« 2019 »).

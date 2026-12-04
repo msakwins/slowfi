@@ -51,6 +51,7 @@
       "src/lib/catalog.js",
       "src/lib/vendors.js",
       "src/lib/driverLookup.js",
+      "src/lib/biosLookup.js",
       "src/lib/macSensors.js",
       "electron/icon.png",
       "package.json"

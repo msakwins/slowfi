@@ -85,13 +85,9 @@ const Box = styled.div`
 const CopyRow = styled.div`
   display: flex;
   justify-content: flex-end;
-  /* Sans hauteur : l'icône déborde dans l'espace sous le panneau, qui reste
-     le même avec ou sans résultats. */
-  height: 0;
-
-  > button {
-    margin-top: 6px;
-  }
+  /* Dans le flux : en débordant, l'icône était rognée par le bloc qui
+     s'ouvre (débord masqué). */
+  margin-top: 6px;
 `;
 
 // Cachée tant que le test n'est pas survolé ; toujours visible au clavier
@@ -143,7 +139,7 @@ const Gauge = styled.div`
     font-size: 12px;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: ${(p) => (p.$active ? "#22d3ee" : "#64748b")};
+    color: ${(p) => (p.$active || p.$filled ? "#22d3ee" : "#64748b")};
     font-weight: 500;
     transition: color 0.3s;
   }
@@ -171,7 +167,7 @@ const Ring = styled.svg`
     stroke: #18233a;
   }
   .fill {
-    stroke: ${(p) => (p.$active ? "#22d3ee" : "#3f6480")};
+    stroke: ${(p) => (p.$active || p.$filled ? "#22d3ee" : "#3f6480")};
     stroke-dasharray: ${RING_C};
     stroke-dashoffset: ${(p) => RING_C * (1 - Math.max(0, Math.min(100, p.$pct)) / 100)};
     /* Pas de transition : la valeur est déjà animée image par image par
@@ -195,7 +191,7 @@ const Readout = styled.div`
     font-variant-numeric: tabular-nums;
     font-size: 21px;
     line-height: 1;
-    color: ${(p) => (p.$active ? "#22d3ee" : p.$filled ? "#e0fbff" : "#334155")};
+    color: ${(p) => (p.$active || p.$filled ? "#22d3ee" : "#334155")};
     transition: color 0.3s;
   }
   .u {
@@ -429,10 +425,10 @@ export default function SpeedTest({
           <Box>
             <Gauges>
               {GAUGES.map((g) => (
-                <Gauge key={g.k} $active={g.active}>
+                <Gauge key={g.k} $active={g.active} $filled={g.filled}>
                   <div className="k">{g.k}</div>
                   <Dial>
-                    <Ring viewBox="0 0 100 100" $pct={g.pct} $active={g.active}>
+                    <Ring viewBox="0 0 100 100" $pct={g.pct} $active={g.active} $filled={g.filled}>
                       <circle
                         className="track"
                         cx="50"

@@ -98,6 +98,12 @@ export const EN = {
         "The test was probably run over another connection (Ethernet cable, another device) than this Wi-Fi. The comparison does not apply",
       fix: "To compare, run the connection test again from this device, connected over Wi-Fi",
     }),
+    "measured-low": ({ measured, capacity }) => ({
+      title: `Test at ${measured} Mb/s, Wi-Fi capable of ${capacity}`,
+      detail:
+        "Something else was using the connection during the test: another device, a game, an update or the router",
+      fix: "Run the test again with other devices and launchers paused. Still low: restart the router",
+    }),
     "line-limits": ({ measured, capacity }) => ({
       title: `The Wi-Fi is not the limiting factor (~${capacity} Mb/s possible, ${measured} Mb/s measured)`,
       detail:
@@ -124,8 +130,7 @@ export const EN = {
     }),
     healthy: () => ({
       title: "Healthy Wi-Fi setup",
-      detail: "Band, signal and link rate without issue",
-      fix: "For maximum speed, use a wired (Ethernet) connection",
+      detail: "Band, signal and connection speed without issue",
     }),
   },
 
@@ -220,10 +225,13 @@ export const EN = {
       fix: `Download the latest BIOS from ${supportPageEn(machine)}, and flash it from the utility built into the BIOS, with the file on a FAT32 USB stick. Never from a Windows tool`,
     }),
     "bios-stale": ({ year, machine }) => ({
-      title: `BIOS not updated since ${year}`,
-      detail:
-        "Firmware updates, including processor microcode, have probably been released since",
-      fix: `Check ${supportPageEn(machine)} for a newer version. Not an urgent update`,
+      title: `BIOS from ${year}`,
+      fix: `Check ${supportPageEn(machine)} for a newer version`,
+    }),
+    "bios-update": ({ installed, latest, year, month, machine }) => ({
+      title: `BIOS ${installed} installed, ${latest} available`,
+      detail: `Version ${latest} released in ${monthEn(year, month)}`,
+      fix: `Download version ${latest} from ${supportPageEn(machine)}, and flash it from the utility built into the BIOS, with the file on a FAT32 USB stick. Never from a Windows tool`,
     }),
     healthy: () => ({
       title: "No issue found",
@@ -740,6 +748,7 @@ export const PASSED_EN = {
   "gpu-ok": ({ name }) =>
     `Graphics card operational${name ? ` (${name})` : ""}`,
   "bios-recent": ({ year }) => `BIOS from ${year}`,
+  "bios-latest": ({ version }) => `BIOS ${version}, latest version`,
   "system-ssd": ({ kind, windows = true }) =>
     `${windows ? "Windows" : "System"} on an${kind === "NVMe" ? " NVMe" : ""} SSD`,
   "disks-healthy": ({ n, names }) =>

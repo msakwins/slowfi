@@ -49,6 +49,7 @@ import { analyzeWifi, WifiResult, WIFI_COMMANDS } from "./NetworkAnalysis.jsx";
 import WifiManual from "./WifiManual.jsx";
 import HardwareManual from "./HardwareManual.jsx";
 import DeviceManual from "./DeviceManual.jsx";
+import { withBiosLatest } from "../ui/biosCheck.js";
 import {
   analyzeHardware,
   HardwareResults,
@@ -95,7 +96,7 @@ const TEXT = {
     },
     step: (n) => `Étape ${n}`,
     // Progression, dans l'application : ce que chaque analyse lit, tour à
-    // tour, puis « Vérifié ».
+    // tour, puis la coche seule.
     reading: {
       network: [
         "Lecture de la carte réseau…",
@@ -113,7 +114,8 @@ const TEXT = {
         "Lecture des services Windows…",
       ],
     },
-    done: "Vérifié",
+    done: "",
+    waiting: "",
     nothing: "Rien de reconnu",
     // Résumé : une pastille par niveau.
     none: "Aucun problème détecté",
@@ -174,7 +176,8 @@ const TEXT = {
         "Reading Windows services…",
       ],
     },
-    done: "Checked",
+    done: "",
+    waiting: "",
     nothing: "Nothing recognized",
     none: "No issue found",
     problems: (n) => (n > 1 ? "problems found" : "problem found"),
@@ -280,6 +283,10 @@ const Pick = styled.p`
 const Group = styled.section`
   position: relative;
   margin-top: 44px;
+  /* Le premier groupe suit le résumé de plus près. */
+  &:first-of-type {
+    margin-top: 28px;
+  }
 
   > h3 {
     margin-bottom: 8px;
@@ -361,6 +368,12 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
   const [res, setRes] = useState(null);
   // Lecture en cours (application) : pour la progression par analyse.
   const [reading, setReading] = useState(false);
+  // Application : l'état de chaque lecture (en attente, en cours, lue).
+  const [steps, setSteps] = useState({});
+  const onStep = useCallback(
+    (k, state) => setSteps((s) => ({ ...s, [k]: state })),
+    [],
+  );
   // Étape affichée pendant la lecture, toutes les 1,2 s.
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -420,6 +433,35 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
     };
   }, [chosen, t.about, lang]);
 
+  // Une commande par analyse, lancées l'une après l'autre dans l'application.
+  const stepCommands = useMemo(() => {
+    const reads = {
+      network: {
+        win: [WIFI_COMMANDS.windows],
+        mac: [WIFI_COMMANDS.mac],
+        linux: [WIFI_COMMANDS.linux],
+      },
+      hardware: {
+        win: HARDWARE_READS,
+        mac: HARDWARE_MAC_READS,
+        linux: HARDWARE_LINUX_READS,
+      },
+      devices: {
+        win: DEVICE_READS,
+        mac: [DEVICE_MAC_READ],
+        linux: ["export LC_ALL=C", DEVICE_LINUX_READ],
+      },
+    };
+    return KEYS.filter((k) => chosen[k]).map((k) => ({
+      key: k,
+      variants: {
+        windows: windowsCommand(reads[k].win, lang),
+        mac: macCommand(reads[k].mac, lang),
+        linux: linuxCommand(reads[k].linux),
+      },
+    }));
+  }, [chosen, lang]);
+
   const analyze = useCallback(
     (raw) => {
       const out = {
@@ -436,6 +478,19 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
   // reste sous les yeux, à corriger ou à recoller. Seul un clic sur
   // l'intertitre la replie.
   const onResult = useCallback((r) => setRes(r), []);
+
+  // Le dernier BIOS du constructeur (ASUS), lu après coup : le résumé et
+  // l'historique comptent alors le bon constat.
+  useEffect(() => {
+    let live = true;
+    withBiosLatest(res?.hardware).then((hardware) => {
+      if (live && hardware)
+        setRes((r) => (r?.hardware === res.hardware ? { ...r, hardware } : r));
+    });
+    return () => {
+      live = false;
+    };
+  }, [res]);
 
   // Premiers résultats : la page descend jusqu'au résumé, une seule fois (pas
   // à chaque correction du texte collé).
@@ -532,35 +587,45 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
           à copier ni à coller). */}
       {desktop && keys.length > 0 && phase === "command" && (
         <Unfold gap={8} first={0.1}>
-          <Progress>
+          {/* Tout lu : la liste repart en lignes, qui glissent l'une après
+              l'autre, déjà cochées. */}
+          <Progress
+            key={!reading && res ? "done" : "run"}
+            style={{ "--n": keys.length }}
+            data-done={!reading && res ? "" : undefined}
+          >
             {keys.map((k) => {
-              const state = reading
-                ? "reading"
-                : res?.[k]
-                  ? "done"
-                  : res
-                    ? "nothing"
-                    : "reading";
+              // Une lecture après l'autre : en attente, en cours, puis
+              // cochée dès qu'elle est lue.
+              const step = steps[k];
+              const state =
+                step === "waiting"
+                  ? "waiting"
+                  : step === "reading" || (reading && !step)
+                    ? "reading"
+                    : res && !res[k]
+                      ? "nothing"
+                      : step === "read" || res?.[k]
+                        ? "done"
+                        : "reading";
               return (
                 <li key={k} style={accentVars(k)} data-state={state}>
-                  <span className="mark" aria-hidden="true">
-                    {state === "done" ? (
-                      <svg
-                        viewBox="0 0 16 16"
-                        width="14"
-                        height="14"
-                        fill="none"
-                      >
-                        <path
-                          d="m3.5 8.5 3 3 6-7"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
+                  {/* Pendant la lecture, l'icône de l'analyse s'anime ; une
+                      fois lue, elle s'efface, le disque se remplit de la
+                      couleur de l'analyse, puis la coche se trace. */}
+                  <svg className="mark" viewBox="0 0 72 72" aria-hidden="true">
+                    <g className="icon">
+                      <svg viewBox="0 0 48 48" width="72" height="72">
+                        {STEP_ICONS[k]}
                       </svg>
-                    ) : null}
-                  </span>
+                    </g>
+                    <circle className="fill" cx="36" cy="36" r="30" />
+                    <path
+                      className="check"
+                      d="M25.1 36.9 32.4 44.2 46.9 27.8"
+                      pathLength="1"
+                    />
+                  </svg>
                   <strong>{t.labels[k]}</strong>
                   <StepText
                     text={
@@ -584,6 +649,8 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
             manualProps={{ keys }}
             onResult={onResult}
             onRunning={setReading}
+            steps={stepCommands}
+            onStep={onStep}
             quiet
           />
         </Unfold>
@@ -672,17 +739,21 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
 
 // Une ligne par analyse : sa couleur, son nom, son état.
 const Progress = styled.ul`
-  margin: 8px 0 20px;
+  margin: 24px 0 32px;
   padding: 0;
   list-style: none;
+  /* Pendant l'analyse : une colonne par analyse, sur toute la largeur. */
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(var(--n, 3), 1fr);
+  gap: 16px;
   font-size: 15px;
 
   li {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
+    text-align: center;
     /* Les lignes arrivent l'une après l'autre. */
     animation: row-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -703,38 +774,182 @@ const Progress = styled.ul`
     }
   }
   .mark {
-    transition:
-      background 0.3s,
-      border-color 0.3s;
-    width: 22px;
-    height: 22px;
+    width: 48px;
+    height: 48px;
     flex: none;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    border: 2px solid rgb(var(--accent-rgb) / 0.35);
-    color: #020617;
+    overflow: visible;
   }
-  li[data-state="reading"] .mark {
-    border-top-color: var(--accent);
-    animation: spin 0.9s linear infinite;
+  /* L'icône : immobile en attente, animée pendant la lecture, effacée
+     une fois lue. */
+  .icon {
+    transform-box: view-box;
+    transform-origin: 36px 36px;
+    transition:
+      opacity 0.3s ease,
+      transform 0.3s ease;
   }
-  li[data-state="done"] .mark {
-    background: var(--accent);
-    border-color: var(--accent);
+  /* Lue : l'icône se resserre vers le centre pendant que le disque
+     grandit à sa place. */
+  li[data-state="done"] .icon {
+    opacity: 0;
+    transform: scale(0.4);
   }
-  li[data-state="nothing"] .mark {
-    border-color: #334155;
+  li[data-state="nothing"] .icon {
+    opacity: 0.35;
+  }
+  .icon * {
+    animation-play-state: paused;
+  }
+  li[data-state="reading"] .icon * {
+    animation-play-state: running;
+  }
+  .wifi path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 4;
+    stroke-linecap: round;
+    opacity: 0.2;
+    animation: wifi-wave 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .wifi .w2 {
+    animation-delay: 0.25s;
+  }
+  .wifi .w3 {
+    animation-delay: 0.5s;
+  }
+  .wifi .dot {
+    fill: var(--accent);
+  }
+  @keyframes wifi-wave {
+    0%,
+    15% {
+      opacity: 0.2;
+    }
+    35%,
+    70% {
+      opacity: 1;
+    }
+    90%,
+    100% {
+      opacity: 0.2;
+    }
+  }
+  .chip .body {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.5;
+  }
+  .chip .pin {
+    stroke: var(--accent);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    opacity: 0.35;
+  }
+  .chip .blink {
+    animation: chip-pin 1.6s ease-in-out infinite;
+  }
+  .chip .scan {
+    fill: var(--accent);
+    opacity: 0.55;
+    animation: chip-scan 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes chip-pin {
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes chip-scan {
+    to {
+      transform: translateY(18px);
+    }
+  }
+  .net line {
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-dasharray: 14;
+    stroke-dashoffset: 14;
+    animation: net-link 2.1s ease-in-out infinite;
+  }
+  .net .node {
+    fill: var(--accent);
+    opacity: 0.3;
+    animation: net-node 2.1s ease-in-out infinite;
+  }
+  .net .hub {
+    fill: var(--accent);
+  }
+  .net .k2 {
+    animation-delay: 0.35s;
+  }
+  .net .k3 {
+    animation-delay: 0.7s;
+  }
+  @keyframes net-link {
+    0% {
+      stroke-dashoffset: 14;
+    }
+    35%,
+    75% {
+      stroke-dashoffset: 0;
+    }
+    100% {
+      stroke-dashoffset: -14;
+    }
+  }
+  @keyframes net-node {
+    0%,
+    20% {
+      opacity: 0.3;
+    }
+    40%,
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0.3;
+    }
+  }
+  /* Le disque se remplit depuis le centre, une fois l'anneau fermé. */
+  .mark .fill {
+    fill: var(--accent);
+    stroke: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(0);
+    transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) 0.12s;
+  }
+  li[data-state="done"] .mark .fill {
+    transform: scale(1);
+  }
+  /* Puis la coche se trace. */
+  .check {
+    fill: none;
+    stroke: #020617;
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 0.3s ease-out 0.4s;
+  }
+  li[data-state="done"] .check {
+    stroke-dashoffset: 0;
+  }
+  /* En attente : l'anneau seul, estompé. */
+  li[data-state="waiting"] {
+    opacity: 0.45;
   }
   strong {
     color: var(--accent);
     font-weight: 600;
-    min-width: 120px;
+    font-size: 16px;
   }
   /* Le texte d'état : le nouveau glisse depuis la gauche en se dévoilant,
      l'ancien s'efface sur place. */
   .state {
     display: inline-grid;
+    justify-items: center;
+    min-height: 1.5em;
     color: #8fb3c4;
     font-size: 14px;
     white-space: nowrap;
@@ -778,14 +993,47 @@ const Progress = styled.ul`
       filter: blur(2px);
     }
   }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
+  /* Terminé : une ligne par analyse, à gauche, petit disque coché. */
+  &[data-done] {
+    margin: 8px 0 20px;
+    .icon,
+    .mark .fill,
+    .check {
+      transition: none;
+    }
+    grid-template-columns: 1fr;
+    gap: 10px;
+    li {
+      flex-direction: row;
+      gap: 12px;
+      text-align: left;
+    }
+    .mark {
+      width: 22px;
+      height: 22px;
+    }
+    .mark .fill {
+      r: 36px;
+    }
+    .check {
+      transform-box: view-box;
+      transform-origin: 36px 36px;
+      transform: scale(1.2);
+    }
+    strong {
+      min-width: 120px;
+      font-size: 15px;
+    }
+    .state {
+      justify-items: start;
+      min-height: 0;
     }
   }
   @media (prefers-reduced-motion: reduce) {
     li,
-    li[data-state="reading"] .mark,
+    .icon *,
+    .mark .fill,
+    .check,
     .state .in,
     .state .out {
       animation: none;
@@ -799,6 +1047,58 @@ const Progress = styled.ul`
     }
   }
 `;
+
+// Icônes animées de la progression (repère 48 × 48) : barres de signal pour
+// le Wi-Fi, puce balayée pour le matériel, appareils reliés un à un pour les
+// périphériques.
+const STEP_ICONS = {
+  network: (
+    <g className="wifi">
+      <path className="w3" d="M4.34 20.73A24 24 0 0 1 43.66 20.73" />
+      <path className="w2" d="M10.9 25.32A16 16 0 0 1 37.1 25.32" />
+      <path className="w1" d="M17.45 29.91A8 8 0 0 1 30.55 29.91" />
+      <circle className="dot" cx="24" cy="34.5" r="3.5" />
+    </g>
+  ),
+  hardware: (
+    <g className="chip">
+      {[
+        [18, 6, 18, 12, 1],
+        [24, 6, 24, 12, 0],
+        [30, 6, 30, 12, 1],
+        [18, 36, 18, 42, 0],
+        [24, 36, 24, 42, 1],
+        [30, 36, 30, 42, 0],
+        [6, 18, 12, 18, 1],
+        [6, 30, 12, 30, 0],
+        [36, 18, 42, 18, 0],
+        [36, 30, 42, 30, 1],
+      ].map(([x1, y1, x2, y2, a], i) => (
+        <line
+          key={i}
+          className={a ? "pin blink" : "pin"}
+          x1={x1}
+          y1={y1}
+          x2={x2}
+          y2={y2}
+        />
+      ))}
+      <rect className="body" x="12" y="12" width="24" height="24" rx="4" />
+      <rect className="scan" x="15" y="15" width="18" height="2.5" rx="1" />
+    </g>
+  ),
+  devices: (
+    <g className="net">
+      <line x1="24" y1="24" x2="24" y2="8" />
+      <line className="k2" x1="24" y1="24" x2="38" y2="34" />
+      <line className="k3" x1="24" y1="24" x2="10" y2="34" />
+      <circle className="node" cx="24" cy="7" r="4" />
+      <circle className="node k2" cx="39" cy="35" r="4" />
+      <circle className="node k3" cx="9" cy="35" r="4" />
+      <circle className="hub" cx="24" cy="24" r="5" />
+    </g>
+  ),
+};
 
 // Texte d'état d'une ligne : à chaque changement, l'ancien texte reste le
 // temps de s'effacer pendant que le nouveau arrive.

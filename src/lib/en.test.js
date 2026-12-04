@@ -56,6 +56,13 @@ const cases = [
     diagnoseComponents({ memory: [], gpus: [], bios: null }, { year: 2026 }),
   ],
   [
+    "components",
+    diagnoseComponents(
+      { memory: [], gpus: [], bios: { version: "2901", year: 2021 } },
+      { year: 2026, biosLatest: { version: "3101", year: 2021, month: 10 } },
+    ),
+  ],
+  [
     "storage",
     gradeVolume(
       {
@@ -254,6 +261,10 @@ describe("couverture des contrôles passés", () => {
     const produced = new Set(
       [
         ...analyzeComponents(healthyWin, { year: 2026, month: 11 }).passed,
+        ...diagnoseComponents(
+          { memory: [], gpus: [], bios: { version: "3101", year: 2021 } },
+          { year: 2026, biosLatest: { version: "3101", year: 2021, month: 10 } },
+        ).passed,
         ...analyzeSystem(healthyWin, { today: "2026-11-20" }).passed,
         ...analyzeSystem(ex.HARDWARE_MAC, { today: "2026-11-20" }).passed,
         ...analyzeActivity(parseBlocks(healthyWin), healthyWin).passed,

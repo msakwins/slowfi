@@ -10,6 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { parseBlocks, field, number, yearOf, monthOf } from "./powershell.js";
 import { isLinux, parseLinuxComponents } from "./linux.js";
+import { isLatestBios } from "./biosLookup.js";
 
 const GIB = 1024 ** 3;
 
@@ -268,11 +269,13 @@ const BIOS_ANCIENT_YEARS = 6;
  * Applique les règles. `year` est injectable pour que les tests ne dépendent
  * pas de la date du jour.
  * @param {ReturnType<typeof parseComponents>} c
- * @param {{year?: number}} [opts]
+ * @param {{year?: number, month?: number, biosLatest?: {version: string, year: number, month: number}|null}} [opts]
+ *   biosLatest : dernier BIOS publié par le constructeur (biosLookup.js),
+ *   quand il a pu être lu
  */
 export function diagnoseComponents(
   c,
-  { year = new Date().getFullYear(), month } = {},
+  { year = new Date().getFullYear(), month, biosLatest = c.biosLatest ?? null } = {},
 ) {
   const findings = [];
   let severity = "ok";
@@ -446,7 +449,32 @@ export function diagnoseComponents(
 
   // Règle D — firmware d'origine. Au-delà de quelques années, c'est autant de
   // microcode processeur et de correctifs de stabilité jamais appliqués.
-  if (c.bios?.year != null) {
+  // Le dernier BIOS du constructeur est connu (ASUS) : la comparaison des
+  // versions remplace l'âge.
+  const biosCurrent =
+    biosLatest && c.bios?.version
+      ? isLatestBios(c.bios.version, biosLatest.version)
+      : null;
+  if (biosCurrent === false) {
+    const age = c.bios.year != null ? year - c.bios.year : 0;
+    const level = age >= BIOS_ANCIENT_YEARS ? "problem" : "warning";
+    bump(level);
+    const vars = {
+      installed: c.bios.version,
+      latest: biosLatest.version,
+      year: biosLatest.year,
+      month: biosLatest.month,
+      machine: c.machine,
+    };
+    findings.push({
+      level,
+      id: "bios-update",
+      vars,
+      title: `BIOS ${vars.installed} installé, ${vars.latest} disponible`,
+      detail: `Version ${vars.latest} publiée en ${monthLabel(vars.year, vars.month)}`,
+      fix: `Télécharger la version ${vars.latest} sur ${supportPage(c.machine)}, et l'appliquer depuis l'utilitaire intégré au BIOS, avec le fichier sur une clé USB en FAT32. Jamais depuis un outil Windows`,
+    });
+  } else if (biosCurrent == null && c.bios?.year != null) {
     const age = year - c.bios.year;
     if (age >= BIOS_ANCIENT_YEARS) {
       bump("problem");
@@ -460,15 +488,13 @@ export function diagnoseComponents(
         fix: `Télécharger le dernier BIOS sur ${supportPage(c.machine)}, et l'appliquer depuis l'utilitaire intégré au BIOS, avec le fichier sur une clé USB en FAT32. Jamais depuis un outil Windows`,
       });
     } else if (age >= BIOS_STALE_YEARS) {
-      bump("warning");
+      // Sans la liste du constructeur, l'âge seul ne prouve rien : la carte
+      // peut ne plus recevoir de mises à jour. Constat neutre, sans niveau.
       findings.push({
-        level: "warning",
         id: "bios-stale",
         vars: { year: c.bios.year, age, machine: c.machine },
-        title: `BIOS non mis à jour depuis ${c.bios.year}`,
-        detail:
-          "Des mises à jour de firmware, dont du microcode processeur, ont probablement été publiées depuis",
-        fix: `Vérifier sur ${supportPage(c.machine)} si une version plus récente existe. Mise à jour non urgente`,
+        title: `BIOS de ${c.bios.year}`,
+        fix: `Vérifier sur ${supportPage(c.machine)} s'il existe une version plus récente`,
       });
     }
   }
@@ -588,7 +614,17 @@ export function diagnoseComponents(
       });
     }
   }
-  if (c.bios?.year != null && year - c.bios.year < BIOS_STALE_YEARS) {
+  if (biosCurrent) {
+    passed.push({
+      id: "bios-latest",
+      vars: { version: c.bios.version },
+      label: `BIOS ${c.bios.version}, dernière version`,
+    });
+  } else if (
+    biosCurrent == null &&
+    c.bios?.year != null &&
+    year - c.bios.year < BIOS_STALE_YEARS
+  ) {
     passed.push({
       id: "bios-recent",
       vars: { year: c.bios.year },
@@ -613,7 +649,7 @@ export function diagnoseComponents(
     }
   }
 
-  return { ...c, totalGB: total, severity, findings, passed };
+  return { ...c, biosLatest, totalGB: total, severity, findings, passed };
 }
 
 /** Raccourci : texte brut → verdict. */

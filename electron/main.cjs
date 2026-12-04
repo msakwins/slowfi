@@ -42,6 +42,8 @@ function serveDist() {
   protocol.handle("app", (request) => {
     const { pathname, searchParams } = new URL(request.url);
     if (pathname === "/api/drivers") return driversApi(searchParams.get("id"));
+    if (pathname === "/api/bios")
+      return biosApi(searchParams.get("maker"), searchParams.get("model"));
     const file = path.normalize(path.join(DIST, decodeURIComponent(pathname)));
     const inside = file.startsWith(DIST + path.sep);
     const hasExt = path.extname(file) !== "";
@@ -70,6 +72,25 @@ async function driversApi(rawId) {
     return json(200, await lookupDriver(id));
   } catch {
     return json(502, { id, error: "catalog" });
+  }
+}
+
+/** /api/bios, comme la fonction Vercel du site. */
+async function biosApi(maker, model) {
+  const { isBiosModel, lookupBios } = await import(
+    pathToFileURL(path.join(__dirname, "..", "src", "lib", "biosLookup.js"))
+      .href
+  );
+  const json = (status, body) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { "Content-Type": "application/json" },
+    });
+  if (maker !== "ASUS" || !isBiosModel(model)) return json(400, { error: "model" });
+  try {
+    return json(200, { latest: await lookupBios(maker, model) });
+  } catch {
+    return json(502, { error: "vendor" });
   }
 }
 
@@ -129,6 +150,10 @@ function createWindow() {
   const win = new BrowserWindow({
     width: 840,
     height,
+    // Développement : position de départ imposée (SLOWFI_X / SLOWFI_Y).
+    ...(process.env.SLOWFI_X
+      ? { x: Number(process.env.SLOWFI_X), y: Number(process.env.SLOWFI_Y ?? 0) }
+      : {}),
     minWidth: 420,
     minHeight: 500,
     backgroundColor: "#020617",

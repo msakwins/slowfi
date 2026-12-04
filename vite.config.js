@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { isLookupKey } from "./src/lib/catalog.js";
 import { lookupDriver } from "./src/lib/driverLookup.js";
 import { handleAiRequest } from "./src/lib/aiDriver.js";
+import { isBiosModel, lookupBios } from "./src/lib/biosLookup.js";
 
 // En développement, /api/drivers répond comme la fonction Vercel.
 const driversApi = {
@@ -23,6 +24,23 @@ const driversApi = {
       } catch {
         res.statusCode = 502;
         res.end(JSON.stringify({ id, error: "catalog" }));
+      }
+    });
+    server.middlewares.use("/api/bios", async (req, res) => {
+      const q = new URL(req.url, "http://dev").searchParams;
+      const maker = q.get("maker") ?? "";
+      const model = q.get("model") ?? "";
+      res.setHeader("Content-Type", "application/json");
+      if (maker !== "ASUS" || !isBiosModel(model)) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ error: "model" }));
+        return;
+      }
+      try {
+        res.end(JSON.stringify({ latest: await lookupBios(maker, model) }));
+      } catch {
+        res.statusCode = 502;
+        res.end(JSON.stringify({ error: "vendor" }));
       }
     });
     // Recherche IA : la clé vient de .env.local (GEMINI_API_KEY), jamais

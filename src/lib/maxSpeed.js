@@ -144,6 +144,50 @@ export function cardMax(card) {
 }
 
 /**
+ * Débit de lien d'une carte courante d'une génération donnée : 2 antennes,
+ * 160 MHz (prudent : le PC ne sait pas si la box ouvre le 320 MHz).
+ */
+export function genMax(gen) {
+  const table = PER_STREAM[gen];
+  if (!table) return null;
+  return Math.round((table[160] ?? table[USUAL_WIDTH[gen]]) * 2);
+}
+
+// Boîtiers portables (Win32_SystemEnclosure.ChassisTypes).
+const LAPTOP_CHASSIS = new Set([8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32]);
+
+/**
+ * Le PC, pour savoir quelle carte Wi-Fi il accepte : version de Windows,
+ * marque du processeur, portable ou non (lignes Slowfi* de la commande).
+ * @returns {{ build: number|null, cpu: "intel"|"amd"|null, laptop: boolean|null }|null}
+ */
+export function parsePlatform(raw) {
+  const get = (k) =>
+    raw.match(new RegExp(`(?:^|\\n)\\s*${k}\\s*:\\s*(.*)`, "i"))?.[1].trim() ?? null;
+  const build = get("SlowfiBuild");
+  const cpu = get("SlowfiCpu");
+  const battery = get("SlowfiBattery");
+  const chassis = get("SlowfiChassis");
+  if (build == null && cpu == null && battery == null && chassis == null)
+    return null;
+  const types = (chassis ?? "").split(/\D+/).filter(Boolean).map(Number);
+  return {
+    build: build && /^\d+$/.test(build) ? Number(build) : null,
+    cpu: /intel/i.test(cpu ?? "") ? "intel" : /amd/i.test(cpu ?? "") ? "amd" : null,
+    laptop:
+      battery == null && chassis == null
+        ? null
+        : Number(battery) > 0 || types.some((t) => LAPTOP_CHASSIS.has(t)),
+  };
+}
+
+/** Puissance du signal reçu (dBm), lue dans netsh. */
+export function parseRssi(raw) {
+  const m = raw.match(/(?:^|\n)\s*Rssi[^\w:\n]*:\s*(-?\d+)/i);
+  return m ? Number(m[1]) : null;
+}
+
+/**
  * Tout ce qui est lisible, et le point le plus lent.
  * @param {string} raw sortie de la commande
  * @param {{ ssid?: string|null, linkRate?: number|null, estimatedReal?: number|null }} wifi
@@ -166,12 +210,22 @@ export function maxSpeed(raw, wifi, download = null) {
   else if (card && router && router.gen < card.gen) slowest = "router";
   const wifiReal = wifi.estimatedReal ?? null;
   const portReal = port ? Math.round(port.max * 0.94) : null;
+  // Près de la box : la liaison au maximum de la carte, avec le même
+  // rendement que l'estimation actuelle (la moitié du débit de lien).
+  const nearReal =
+    cardLimit?.mbps && wifi.linkRate && cardLimit.mbps > wifi.linkRate * 1.1
+      ? Math.round(cardLimit.mbps * 0.5)
+      : null;
 
   return {
     card: card && { ...card, ...(cardLimit ?? {}) },
     router: router && { ...router, ssid: wifi.ssid ?? null },
     link: wifi.linkRate ?? null,
+    rssi: parseRssi(raw),
+    platform: parsePlatform(raw),
     real: wifiReal,
+    nearReal,
+    portReal,
     port,
     download,
     slowest,

@@ -92,3 +92,14 @@ describe("améliorations possibles", () => {
     ).toEqual(["wifi"]);
   });
 });
+
+describe("phrase de gain du processeur", () => {
+  it("6 cœurs vers 8 : environ 30 %", () => {
+    const [p] = recommendUpgrades({
+      cpu: { name: "Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz", cores: 6, threads: 6 },
+    });
+    expect(p.gain).toBe(
+      "Le remplacement du processeur par un Core i7-9700 permettrait de passer de 6 à 8 cœurs, sans changer de carte mère. Environ 30 % de puissance en plus dans les jeux récents, l'export vidéo et la compression, et moins de ralentissements avec des applications ouvertes en arrière-plan.",
+    );
+  });
+});

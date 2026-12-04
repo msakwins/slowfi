@@ -142,13 +142,35 @@ describe("diagnoseComponents", () => {
     expect(f.title).toBe("BIOS non mis à jour depuis 2019");
   });
 
-  it("se contente d'un avertissement entre quatre et six ans", () => {
+  it("entre quatre et six ans, sans la liste du constructeur : constat neutre", () => {
     const r = diagnoseComponents(
       { ...healthy, bios: { vendor: "ASUS", version: "1", year: 2021 } },
       { year: 2026 },
     );
-    expect(r.severity).toBe("warning");
-    expect(r.findings.some((f) => f.id === "bios-stale")).toBe(true);
+    expect(r.severity).toBe("ok");
+    const f = r.findings.find((x) => x.id === "bios-stale");
+    expect(f.level).toBeUndefined();
+    expect(f.title).toBe("BIOS de 2021");
+  });
+
+  it("BIOS ancien mais dernière version publiée : aucun constat", () => {
+    const r = diagnoseComponents(
+      { ...healthy, bios: { vendor: "ASUS", version: "3101", year: 2021 } },
+      { year: 2026, biosLatest: { version: "3101", year: 2021, month: 10 } },
+    );
+    expect(r.findings.some((f) => f.id.startsWith("bios-"))).toBe(false);
+    expect(r.passed.map((p) => p.id)).toContain("bios-latest");
+  });
+
+  it("version plus récente publiée : la nomme", () => {
+    const r = diagnoseComponents(
+      { ...healthy, bios: { vendor: "ASUS", version: "2901", year: 2021 } },
+      { year: 2026, biosLatest: { version: "3101", year: 2021, month: 10 } },
+    );
+    const f = r.findings.find((x) => x.id === "bios-update");
+    expect(f.level).toBe("warning");
+    expect(f.title).toBe("BIOS 2901 installé, 3101 disponible");
+    expect(f.detail).toBe("Version 3101 publiée en octobre 2021");
   });
 
   it("ignore un firmware dont la date est illisible", () => {
