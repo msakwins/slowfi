@@ -242,6 +242,15 @@ const Empty = styled.p`
  *   children: (result: any) => React.ReactNode,
  * }} props
  */
+// Dernière sortie lue par commande, gardée le temps de la visite : changer
+// d'onglet puis revenir retrouve le dernier résultat, sans relancer.
+const KEPT = new Map();
+
+/** Oublie les résultats gardés : une nouvelle analyse repart de zéro. */
+export function clearKept() {
+  KEPT.clear();
+}
+
 // Emplacement fourni par la page (à droite du titre) pour « Relancer
 // l'analyse », dans l'application.
 export const HeadSlot = createContext(null);
@@ -268,7 +277,13 @@ export default function PasteStep({
   const [method, setMethod] = useState("command");
   const [manualResult, setManualResult] = useState(null);
   const { command, example, about } = variants[system];
-  const [raw, setRaw] = useState("");
+  const keptKey = command;
+  const [raw, setRaw] = useState(() => KEPT.get(keptKey) ?? "");
+  // Résultat retrouvé : la lecture automatique de l'application ne repart pas.
+  const restored = useRef(KEPT.has(keptKey));
+  useEffect(() => {
+    if (raw.trim()) KEPT.set(keptKey, raw);
+  }, [raw, keptKey]);
   const [copied, setCopied] = useState(false);
   const [running, setRunning] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -291,6 +306,9 @@ export default function PasteStep({
   }, [result, onResult]);
 
   const run = async () => {
+    // Nouvelle lecture : l'ancien résultat quitte la page.
+    KEPT.delete(keptKey);
+    setRaw("");
     setRunning(true);
     onRunning?.(true);
     setFailed(false);
@@ -321,6 +339,10 @@ export default function PasteStep({
   // La commande change avec les analyses choisies : chaque nouvelle commande
   // est relancée.
   useEffect(() => {
+    if (restored.current) {
+      restored.current = false;
+      return;
+    }
     if (desktop) run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [command]);

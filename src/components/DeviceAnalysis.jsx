@@ -22,7 +22,6 @@ import { windowsCommand, macCommand } from "../lib/commands.js";
 import DeviceManual from "./DeviceManual.jsx";
 import { Section2, Table } from "./HardwareAnalysis.jsx";
 import { GROUPS } from "../lib/devices.js";
-import CopySummary from "../ui/CopySummary.jsx";
 import Troubleshoot from "../ui/Troubleshoot.jsx";
 import { summarizeBlocks } from "../lib/report.js";
 
@@ -113,6 +112,14 @@ export function DeviceResult({ r }) {
     // Comme le matériel : le résultat, ou ce qui est branché.
     <ResultViews
       label={t.detected(count)}
+      copy={() =>
+        summarizeBlocks(
+          t.reportTitle,
+          [{ name: t.head, engine: "devices", result: r }],
+          lang,
+          { url: window.location.origin },
+        )
+      }
       details={
         <Table>
           {[...GROUPS.map(([g]) => g), "other"].map((g) => {
@@ -152,16 +159,6 @@ export function DeviceResult({ r }) {
         <Section2>{t.results}</Section2>
         <Findings findings={r.findings} engine="devices" />
         <Troubleshoot r={r} />
-        <CopySummary
-          build={() =>
-            summarizeBlocks(
-              t.reportTitle,
-              [{ name: t.head, engine: "devices", result: r }],
-              lang,
-              { url: window.location.origin },
-            )
-          }
-        />
       </Verdict>
     </ResultViews>
   );

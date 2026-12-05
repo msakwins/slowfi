@@ -18,6 +18,7 @@ export const EN_PATHS = {
   "/diagnostic": "/en/diagnostic",
   "/historique": "/en/history",
   "/depannage": "/en/troubleshooting",
+  "/evolution": "/en/upgrade",
   "/confidentialite": "/en/privacy",
 };
 const FR_PATHS = Object.fromEntries(

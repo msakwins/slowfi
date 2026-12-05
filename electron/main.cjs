@@ -485,6 +485,28 @@ if (squirrelEvent) {
     }
   });
 
+  // Titre d'une page de marchand (balise og:title, sinon title), ou null.
+  const SHOPS = /(^|\.)(amazon\.(fr|com|de|es|it|co\.uk)|ldlc\.com|materiel\.net|topachat\.com|cdiscount\.com|fnac\.com|boulanger\.com|rueducommerce\.fr|grosbill\.com|alternate\.fr|caseking\.de|newegg\.com)$/i;
+  async function pageTitle(url) {
+    try {
+      const u = new URL(String(url));
+      if (u.protocol !== "https:" || !SHOPS.test(u.hostname)) return null;
+      const res = await net.fetch(u.href, {
+        headers: { "accept-language": "fr-FR,fr;q=0.9,en;q=0.8" },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return null;
+      const html = (await res.text()).slice(0, 400_000);
+      const title =
+        html.match(/property=["']og:title["']\s+content=["']([^"']+)/i)?.[1] ??
+        html.match(/<title[^>]*>([^<]+)/i)?.[1] ??
+        null;
+      return title ? title.replace(/&amp;/g, "&").replace(/&#0?39;|&apos;/g, "'").trim().slice(0, 300) : null;
+    } catch {
+      return null;
+    }
+  }
+
   app.whenReady().then(() => {
     serveDist();
     ipcMain.handle("slowfi:run", (event, script) => {
@@ -504,6 +526,11 @@ if (squirrelEvent) {
     );
     ipcMain.handle("slowfi:sample", (event, withGpu) =>
       fromApp(event) ? sensors.sample(Boolean(withGpu)) : null,
+    );
+    // Nom d'un produit collé en lien : le titre de la page du marchand.
+    // Seulement les marchands connus, en https, une page à la fois.
+    ipcMain.handle("slowfi:page-title", (event, url) =>
+      fromApp(event) ? pageTitle(url) : null,
     );
     // Boutons de la barre de titre dessinée par la page.
     ipcMain.handle("slowfi:window", (event, action) => {

@@ -41,6 +41,9 @@ const TEXT = {
     optional: "Ouvrir les mises à jour facultatives de Windows",
     searching: "Recherche…",
     current: "À jour",
+    currentCount: (n) => (n > 1 ? `${n} pilotes à jour` : "1 pilote à jour"),
+    unknownCount: (n) =>
+      n > 1 ? `${n} pilotes absents du catalogue` : "1 pilote absent du catalogue",
     update: (v) => `${v} disponible`,
     unknown: "Absent du catalogue",
     failed: "Recherche impossible",
@@ -82,6 +85,9 @@ const TEXT = {
     optional: "Open Windows optional updates",
     searching: "Searching…",
     current: "Up to date",
+    currentCount: (n) => (n > 1 ? `${n} drivers up to date` : "1 driver up to date"),
+    unknownCount: (n) =>
+      n > 1 ? `${n} drivers not in the catalog` : "1 driver not in the catalog",
     update: (v) => `${v} available`,
     unknown: "Not in the catalog",
     failed: "Search failed",
@@ -180,6 +186,32 @@ const List = styled.ul`
   }
 `;
 
+// Pilotes à jour : repliés sous une ligne verte, ouverte d'un clic.
+const Fold = styled.button`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 9px 0;
+  border: none;
+  border-top: 1px solid #111a2e;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #34d399;
+  cursor: pointer;
+  text-align: left;
+
+  svg {
+    transition: transform 0.2s ease;
+  }
+  &[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+`;
+
 /**
  * @param {{ drivers: { name: string, version: string, date: {year:number, month:number}|null, key: string }[] }} props
  */
@@ -189,6 +221,8 @@ export default function DriverUpdates({ drivers }) {
   // Résultat par identifiant : undefined (en cours), null (échec), ou
   // { latest, vendor } (catalogue et site du fabricant).
   const [found, setFound] = useState({});
+  // Groupes repliés ouverts : à jour, absents du catalogue.
+  const [opened, setOpened] = useState({});
   // Recherche IA (Google Gemini) : retirée de l'interface ; aucun résultat.
   const ai = {};
   const keys = drivers.map((d) => d.key).join("|");
@@ -222,8 +256,8 @@ export default function DriverUpdates({ drivers }) {
     <>
       <Head>{t.title}</Head>
       <Intro>{t.intro}</Intro>
-      <List>
-        {drivers.map((d) => {
+      {(() => {
+        const rows = drivers.map((d) => {
           const r = found[d.key];
           let state;
           let link = null;
@@ -231,12 +265,14 @@ export default function DriverUpdates({ drivers }) {
           // Lien direct sûr : l'installateur officiel de NVIDIA, ou les
           // mises à jour facultatives de Windows (application seulement).
           let direct = null;
+          let status = "pending";
           if (r === undefined) {
             state = <span className="muted">{t.searching}</span>;
           } else if (r === null) {
             state = <span className="muted">{t.failed}</span>;
           } else {
             const st = withAi(driverState(d, r), d, ai[d.key]);
+            status = st.status;
             const sourceName =
               st.source === "ai"
                 ? t.aiSource(aiVendor(d.key).name)
@@ -275,7 +311,7 @@ export default function DriverUpdates({ drivers }) {
                 label: t.optional,
               };
           }
-          return (
+          return { status, el: (
             <li key={d.key}>
               <span className="name">
                 {d.name}
@@ -298,9 +334,53 @@ export default function DriverUpdates({ drivers }) {
               </span>
               <span className="state">{state}</span>
             </li>
-          );
-        })}
-      </List>
+          ) };
+        });
+        const FOLDED = { current: t.currentCount, unknown: t.unknownCount };
+        const rest = rows.filter((r) => !FOLDED[r.status]);
+        return (
+          <>
+            {rest.length > 0 && <List>{rest.map((r) => r.el)}</List>}
+            {Object.keys(FOLDED).map((status) => {
+              const group = rows.filter((r) => r.status === status);
+              if (!group.length) return null;
+              // Le premier groupe, sans liste au-dessus : écarté du titre.
+              const first =
+                !rest.length &&
+                Object.keys(FOLDED).find((k) => rows.some((r) => r.status === k)) === status;
+              const open = Boolean(opened[status]);
+              return (
+              <React.Fragment key={status}>
+                <Fold
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpened((o) => ({ ...o, [status]: !o[status] }))}
+                  style={{
+                    ...(first ? { marginTop: 12 } : null),
+                    ...(status === "unknown" ? { color: "#64748b" } : null),
+                  }}
+                >
+                  {FOLDED[status](group.length)}
+                  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="m3 4.5 3 3 3-3"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </Fold>
+                {open && (
+                  <List style={{ marginTop: 0 }}>{group.map((r) => r.el)}</List>
+                )}
+              </React.Fragment>
+              );
+            })}
+          </>
+        );
+      })()}
     </>
   );
 }

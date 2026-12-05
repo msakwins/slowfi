@@ -7,6 +7,7 @@ import React from "react";
 import styled, { keyframes, css } from "styled-components";
 import Arrow from "./Arrow.jsx";
 import Fold from "./Fold.jsx";
+import Info from "./Info.jsx";
 import { useLang, SEVERITY_LABEL } from "./i18n.jsx";
 import { SEVERITY } from "./theme.js";
 import { localize, passedLabel } from "../lib/en.js";
@@ -211,6 +212,36 @@ const FindingCard = styled.div`
     margin: 10px 0 0;
     color: #cdeef6;
   }
+  .rows {
+    border-collapse: collapse;
+    width: 100%;
+    max-width: 420px;
+    margin: 10px 0 4px;
+    font-size: 14px;
+  }
+  .rows td {
+    padding: 6px 0;
+    border-bottom: 1px solid #1e293b;
+    color: #8fb3c4;
+  }
+  .rows td + td {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: #cdeef6;
+  }
+  .rows td.warn {
+    color: #fbbf24;
+  }
+  .rows td.ok {
+    color: #4ade80;
+  }
+  .info {
+    display: inline-block;
+    vertical-align: middle;
+  }
+  .info button {
+    padding: 0;
+  }
   .fix .arrow {
     color: var(--accent);
     vertical-align: -0.15em;
@@ -267,7 +298,31 @@ export function Findings({ findings, engine }) {
           </span>
         )}
         <h3>{f.title}</h3>
-        {f.detail && <p className="detail">{f.detail}</p>}
+        {f.rows && (
+          <table className="rows">
+            <tbody>
+              {f.rows.map((r) => (
+                <tr key={r.k}>
+                  <td>{r.k}</td>
+                  <td className={r.tone}>{r.v}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {f.detail && (
+          <p className="detail">
+            {f.detail}
+            {f.info && (
+              <>
+                {" "}
+                <span className="info">
+                  <Info>{f.info}</Info>
+                </span>
+              </>
+            )}
+          </p>
+        )}
         {/* Certains constats n'appellent pas de correctif écrit — la suite est
           alors un bouton, pas une phrase. */}
         {f.fix && (

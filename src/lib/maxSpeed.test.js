@@ -144,3 +144,68 @@ describe("maxSpeed", () => {
     expect(maxSpeed("Signal : 80%", {})).toBe(null);
   });
 });
+
+import { narrowWidth, parseNeighbours, lowLinkCause } from "./maxSpeed.js";
+import { diagnose } from "./diagnostic.js";
+
+const BUSY = `
+    SSID                   : Home
+    AP BSSID               : 00:11:22:33:44:66
+    Radio type             : 802.11ac
+    Receive rate (Mbps)    : 260
+    Signal                 : 85%
+
+    Driver                    : Intel(R) Wireless-AC 9560
+    Radio types supported     : 802.11b 802.11g 802.11n 802.11a 802.11ac
+
+SSID 1 : Home
+    BSSID 1                 : 00:11:22:33:44:66
+         Channel            : 36
+SSID 2 : A
+    BSSID 1                 : aa:00:00:00:00:01
+         Channel            : 40
+SSID 3 : B
+    BSSID 1                 : aa:00:00:00:00:02
+         Channel            : 36
+    BSSID 2                 : aa:00:00:00:00:03
+         Channel            : 44
+SSID 4 : C
+    BSSID 1                 : aa:00:00:00:00:04
+         Channel            : 149
+`;
+
+describe("Wi-Fi lent avec un bon signal", () => {
+  it("reconnaît un canal étroit à son débit", () => {
+    expect(narrowWidth(144, 4)).toBe(20);
+    expect(narrowWidth(173, 5)).toBe(20);
+    expect(narrowWidth(400, 5)).toBe(40);
+    expect(narrowWidth(260, 5)).toBeNull();
+  });
+
+  it("compte les voisins sur le canal de la box", () => {
+    expect(parseNeighbours(BUSY)).toEqual({ channel: 36, busy: 3, free: 52 });
+  });
+
+  it("donne la cause et le maximum", () => {
+    expect(lowLinkCause(FR.replace(": 780", ": 173"), { radio: "802.11ac", linkRate: 173 })).toMatchObject({
+      max: 867,
+      cause: "narrow",
+      width: 20,
+      wide: 80,
+      ratio: 4,
+    });
+    expect(lowLinkCause(BUSY, { radio: "802.11ac", linkRate: 260 })).toMatchObject({ cause: "busy", busy: 3 });
+  });
+
+  it("écrit le constat", () => {
+    const f = diagnose({ radio: "802.11ac", channel: 36, signal: 85, rx: 173 }).findings[0];
+    expect(f.title).toBe("Le Wi-Fi tourne à 173 Mb/s sur 867 Mb/s possibles");
+    expect(f.detail).toBe(
+      "La box envoie le Wi-Fi sur un canal de 20 MHz, quatre fois plus étroit que ce que la carte Wi-Fi accepte.",
+    );
+    expect(f.fix).toBe("Dans les réglages Wi-Fi 5 GHz de la box, régler la largeur de canal sur 80 MHz");
+    const b = diagnose({ radio: "802.11ac", channel: 36, signal: 85, rx: 260 }, BUSY).findings[0];
+    expect(b.detail).toBe("Trois réseaux voisins utilisent le même canal que la box (canal 36).");
+    expect(b.fix).toBe("Dans les réglages Wi-Fi 5 GHz de la box, choisir un autre canal, par exemple 52");
+  });
+});

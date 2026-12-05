@@ -27,7 +27,7 @@ import {
 import Facts from "../ui/Facts.jsx";
 import { diagnosticIntro } from "../lib/intro.js";
 import { Unfold } from "../ui/verdict.jsx";
-import PasteStep from "../ui/PasteStep.jsx";
+import PasteStep, { clearKept } from "../ui/PasteStep.jsx";
 import { recordLocal } from "../ui/historyStore.js";
 import { makeSnapshot } from "../lib/snapshots.js";
 import { desktop } from "../ui/desktop.js";
@@ -326,11 +326,23 @@ function slowScrollTo(el, duration = 1200) {
   requestAnimationFrame(step);
 }
 
+// Sans effet sur la mise en page ; data-calm coupe les animations d'ouverture
+// (résultat retrouvé en revenant sur la page).
+const Calm = styled.div`
+  display: contents;
+  &[data-calm] * {
+    animation: none !important;
+    transition: none !important;
+  }
+`;
+
 // Choix et débit transmis de l'accueil à la page « Diagnostic »
 // (application) : le bouton de l'accueil les dépose, la page les reprend.
 // `start` : le bouton de l'accueil demande un lancement immédiat ; ouverte
 // depuis la barre latérale, la page attend son propre bouton.
-const carried = { chosen: null, download: null, start: false };
+// ran : une analyse a déjà eu lieu pendant la visite ; revenir sur la page
+// la retrouve (PasteStep garde la sortie lue).
+const carried = { chosen: null, download: null, start: false, ran: false };
 
 /**
  * @param {{
@@ -345,7 +357,7 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
   const t = TEXT[lang];
   const [chosen, setChosen] = useState(
     () =>
-      (autoStart && carried.chosen) || {
+      ((autoStart || carried.ran) && carried.chosen) || {
         network: true,
         hardware: true,
         devices: true,
@@ -356,9 +368,22 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
 
   // Une étape après l'autre : la commande, puis les résultats.
   //   idle → command
-  const [phase, setPhase] = useState(
-    autoStart && carried.start ? "command" : "idle",
+  // Retour sur la page avec le dernier résultat : il s'affiche tel quel, sans
+  // les animations d'ouverture ni le défilement vers les résultats.
+  const [calm, setCalm] = useState(
+    () => Boolean(autoStart && carried.ran && !carried.start),
   );
+  const [phase, setPhase] = useState(
+    (autoStart && carried.start) || (autoStart && carried.ran)
+      ? "command"
+      : "idle",
+  );
+  useEffect(() => {
+    if (phase === "command") {
+      carried.ran = true;
+      carried.chosen = chosen;
+    }
+  }, [phase, chosen]);
   // Demande consommée : revenir plus tard sur la page ne relance rien.
   useEffect(() => {
     if (autoStart) carried.start = false;
@@ -495,10 +520,12 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
   // Premiers résultats : la page descend jusqu'au résumé, une seule fois (pas
   // à chaque correction du texte collé).
   const resultsRef = useRef(null);
-  const hadRes = useRef(false);
+  const hadRes = useRef(calm);
   useEffect(() => {
     if (!res) {
       hadRes.current = false;
+      // Nouvelle lecture : les animations reprennent.
+      setCalm(false);
       return;
     }
     if (hadRes.current) return;
@@ -520,7 +547,7 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
     : null;
 
   return (
-    <>
+    <Calm data-calm={calm || undefined}>
       {/* Introduction accordée aux analyses choisies. */}
       {/* Rien de choisi : la consigne prend la place de l'introduction. */}
       {/* Application, analyse lancée : la progression suit l'introduction de
@@ -570,6 +597,7 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
           </Launch>
           <NeonButton
             onClick={() => {
+              clearKept();
               if (!launcher) return setPhase("command");
               carried.chosen = chosen;
               carried.download = download ?? null;
@@ -731,7 +759,7 @@ export default function CombinedAnalysis({ download, launcher, autoStart }) {
           </StepBox>
         </Unfold>
       )}
-    </>
+    </Calm>
   );
 }
 
@@ -744,7 +772,9 @@ const Progress = styled.ul`
   list-style: none;
   /* Pendant l'analyse : une colonne par analyse, sur toute la largeur. */
   display: grid;
-  grid-template-columns: repeat(var(--n, 3), 1fr);
+  /* Colonnes de largeur fixe : un texte plus long ne les élargit pas, les
+     icônes restent en place. */
+  grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
   gap: 16px;
   font-size: 15px;
 
@@ -946,13 +976,16 @@ const Progress = styled.ul`
   }
   /* Le texte d'état : le nouveau glisse depuis la gauche en se dévoilant,
      l'ancien s'efface sur place. */
+  /* Deux lignes réservées : un texte qui change de longueur ne fait rien
+     bouger. */
   .state {
     display: inline-grid;
     justify-items: center;
-    min-height: 1.5em;
+    min-height: 3em;
+    max-width: 100%;
     color: #8fb3c4;
     font-size: 14px;
-    white-space: nowrap;
+    line-height: 1.5;
   }
   .state > span {
     grid-area: 1 / 1;
@@ -993,16 +1026,19 @@ const Progress = styled.ul`
       filter: blur(2px);
     }
   }
-  /* Terminé : une ligne par analyse, à gauche, petit disque coché. */
+  /* Terminé : les analyses sur une seule ligne, à gauche, petit disque
+     coché ; elles passent à la ligne si la fenêtre est étroite. */
   &[data-done] {
     margin: 8px 0 20px;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 28px;
     .icon,
     .mark .fill,
     .check {
       transition: none;
     }
-    grid-template-columns: 1fr;
-    gap: 10px;
+    row-gap: 10px;
     li {
       flex-direction: row;
       gap: 12px;
@@ -1021,12 +1057,12 @@ const Progress = styled.ul`
       transform: scale(1.2);
     }
     strong {
-      min-width: 120px;
       font-size: 15px;
     }
     .state {
       justify-items: start;
       min-height: 0;
+      white-space: nowrap;
     }
   }
   @media (prefers-reduced-motion: reduce) {

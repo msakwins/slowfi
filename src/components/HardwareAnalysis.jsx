@@ -35,7 +35,6 @@ import PasteStep from "../ui/PasteStep.jsx";
 import { windowsCommand, macCommand, linuxCommand } from "../lib/commands.js";
 import HardwareManual from "./HardwareManual.jsx";
 import Arrow from "../ui/Arrow.jsx";
-import CopySummary from "../ui/CopySummary.jsx";
 import { summarizeBlocks } from "../lib/report.js";
 import { parseInstalledDrivers, DRIVER_CLASSES } from "../lib/drivers.js";
 import DriverUpdates from "../ui/DriverUpdates.jsx";
@@ -275,6 +274,9 @@ export const HARDWARE_READS = [
   // Ordinateur et carte mère : pour nommer la page où trouver le BIOS.
   "Get-CimInstance Win32_ComputerSystem | Format-List Manufacturer,Model,PCSystemType",
   "Get-CimInstance Win32_BaseBoard | Format-List Manufacturer,Product",
+  // Mode de démarrage (1 Legacy, 2 UEFI) : les cartes graphiques récentes
+  // exigent l'UEFI.
+  "Get-ItemProperty HKLM:\\System\\CurrentControlSet\\Control | Format-List PEFirmwareType",
   // Processeur, sa charge, et la limite de vitesse imposée par le firmware.
   "Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed,LoadPercentage",
   "Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -ErrorAction SilentlyContinue | Where-Object Name -eq _Total | Format-List PercentPerformanceLimit",
@@ -423,6 +425,7 @@ export function HardwareResults({ data }) {
   const upgrades = recommendUpgrades(
     {
       cpu: c?.cpu,
+      board: c?.board ?? null,
       laptop: c?.machine?.laptop ?? Boolean(s?.env?.battery),
       systemDisk: s?.systemDisk,
       systemVolume: volumes.find((v) => /^c$/i.test(v.driveLetter ?? "")),
@@ -440,6 +443,11 @@ export function HardwareResults({ data }) {
     <ResultViews
       label={t.detected(inventory.length)}
       details={<Inventory rows={inventory} />}
+      copy={() =>
+        summarizeBlocks(t.reportTitle, blocks, lang, {
+          url: window.location.origin,
+        })
+      }
     >
       <Verdict $color={sev.color} gap={32} first={0}>
         <VerdictHead
@@ -463,17 +471,12 @@ export function HardwareResults({ data }) {
             cpu: c?.cpu,
             memory: c?.memory,
             laptop: c?.machine?.laptop ?? Boolean(s?.env?.battery),
+            board: c?.board ?? null,
+            firmware: c?.firmware ?? null,
           }}
         />
         <Passed items={passed} />
       </Verdict>
-      <CopySummary
-        build={() =>
-          summarizeBlocks(t.reportTitle, blocks, lang, {
-            url: window.location.origin,
-          })
-        }
-      />
     </ResultViews>
   );
 }

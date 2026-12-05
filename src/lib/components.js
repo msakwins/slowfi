@@ -32,9 +32,14 @@ export function parseComponents(raw) {
   let computer = null;
   let board = null;
   let cpuLimit = null;
+  let firmware = null;
 
   for (const f of parseBlocks(raw)) {
-    if ("DeviceName" in f && "DriverDate" in f) {
+    if ("PEFirmwareType" in f) {
+      // Mode de démarrage : 1 Legacy, 2 UEFI.
+      const v = number(f, "PEFirmwareType");
+      firmware = v === 2 ? "uefi" : v === 1 ? "bios" : null;
+    } else if ("DeviceName" in f && "DriverDate" in f) {
       // Seuls les pilotes réseau comptent ici ; les autres classes servent à
       // la recherche de mises à jour (drivers.js).
       const cls = field(f, "DeviceClass");
@@ -166,7 +171,18 @@ export function parseComponents(raw) {
     }
   }
 
-  return { memory, gpus, bios, cpu, machine, network, platform };
+  return {
+    memory,
+    gpus,
+    bios,
+    cpu,
+    machine,
+    network,
+    platform,
+    // Pour la compatibilité d'une carte graphique (gpuPicks.js).
+    board: board?.model ?? null,
+    firmware,
+  };
 }
 
 /** Total de mémoire installée, en Go. */

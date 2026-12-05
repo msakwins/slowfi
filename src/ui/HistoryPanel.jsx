@@ -76,7 +76,13 @@ const PageHead = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+
+  /* Le bouton déborde de la ligne sans la grandir : le titre reste à la
+     même hauteur que sur les autres pages. */
+  > button {
+    margin: -14px 0;
+  }
 `;
 
 const Head = styled.p`

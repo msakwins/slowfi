@@ -4,6 +4,7 @@
 // périphériques, à choisir avant de lancer la commande.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useRef, useState } from "react";
+import { desktop } from "../ui/desktop.js";
 import styled from "styled-components";
 import { Title, Lead } from "../ui/theme.js";
 import SpeedTest from "./SpeedTest.jsx";
@@ -44,7 +45,8 @@ export default function Home() {
 
   return (
     <>
-      <section style={{ ...NETWORK, marginTop: 24 }}>
+      {/* Application : le titre à la même hauteur que sur les autres pages. */}
+      <section style={{ ...NETWORK, marginTop: desktop ? 0 : 24 }}>
         <Title>{t.title}</Title>
         <Lead>{t.lead}</Lead>
         {/* Bouton bleu, à la couleur du titre ; le contour aux trois

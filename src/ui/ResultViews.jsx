@@ -6,6 +6,7 @@
 import React, { useState } from "react";
 import styled from "styled-components";
 import { useLang, Segmented } from "./i18n.jsx";
+import CopySummary from "./CopySummary.jsx";
 
 const TEXT = {
   fr: { result: "Résultat", views: "Affichage" },
@@ -13,8 +14,14 @@ const TEXT = {
 };
 
 const Box = styled.div`
-  > [role="group"] {
+  /* Le sélecteur de vue à gauche, « Copier le résumé » à droite. */
+  > .bar {
     margin: 8px 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
   }
   /* Le verdict suit le sélecteur de près, au lieu de son grand espace
      habituel. */
@@ -47,13 +54,15 @@ const Box = styled.div`
 /**
  * @param {{ label: string, details: React.ReactNode, children: React.ReactNode }} props
  * label : nom de la seconde vue, avec son nombre d'éléments s'il y a lieu.
+ * copy : construit le résumé à copier, ou absent.
  */
-export default function ResultViews({ label, details, children }) {
+export default function ResultViews({ label, details, copy, children }) {
   const { lang } = useLang();
   const t = TEXT[lang];
   const [view, setView] = useState("result");
   return (
     <Box>
+      <div className="bar">
       <Segmented role="group" aria-label={t.views}>
         <button
           type="button"
@@ -70,6 +79,8 @@ export default function ResultViews({ label, details, children }) {
           {label}
         </button>
       </Segmented>
+      {copy && <CopySummary build={copy} />}
+      </div>
       <div className="pane" hidden={view !== "result"}>
         {children}
       </div>

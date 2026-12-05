@@ -40,6 +40,9 @@ const CPU_UPGRADES = [
     test: /\bi[357]-[67]\d{3}/i,
     threads: 4,
     model: "Core i7-7700",
+    // Plus vendu neuf : d'occasion seulement.
+    used: true,
+    socket: "LGA 1151",
     spec: [4, 8],
     price: "i7-7700",
     bios: false,
@@ -49,6 +52,9 @@ const CPU_UPGRADES = [
     test: /\bi[3579]-[89]\d{3}/i,
     threads: 6,
     model: "Core i7-9700",
+    // Plus vendu neuf : d'occasion seulement.
+    used: true,
+    socket: "LGA 1151",
     spec: [8, 8],
     price: "i7-9700",
     bios: true,
@@ -58,6 +64,9 @@ const CPU_UPGRADES = [
     test: /\bi[3579]-1[01]\d{3}/i,
     threads: 8,
     model: "Core i7-10700",
+    // Plus vendu neuf : d'occasion seulement.
+    used: true,
+    socket: "LGA 1200",
     spec: [8, 16],
     price: "i7-10700",
     bios: false,
@@ -67,6 +76,7 @@ const CPU_UPGRADES = [
     test: /\bi[3579]-1[234]\d{3}/i,
     threads: 8,
     model: "Core i5-13400",
+    socket: "LGA 1700",
     spec: [10, 16],
     price: "i5-13400",
     bios: true,
@@ -79,11 +89,23 @@ const CPU_UPGRADES = [
     // 12 threads.
     old: /ryzen [3579] [12]\d{3}/i,
     model: "Ryzen 7 5700X3D",
+    socket: "AM4",
     spec: [8, 16],
     price: "5700x3d",
     bios: true,
   },
 ];
+
+/** Génération d'un processeur : 9 pour un i5-9400F, 5 pour un Ryzen 5 5600. */
+function cpuGen(name) {
+  const m = (name ?? "").match(/\bi[3579]-(\d{4,5})/i);
+  if (m) return m[1].length === 5 ? Number(m[1].slice(0, 2)) : Number(m[1][0]);
+  const r = (name ?? "").match(/ryzen\s*\d\s*(\d)\d{3}/i);
+  return r ? Number(r[1]) : null;
+}
+/** Chipset d'un nom de carte mère : « B360M DS3H » → « B360 ». */
+const chipOf = (board) =>
+  (board ?? "").match(/(?:^|[^A-Z0-9])([ABHXZQ]\d{3})[EM]?(?![0-9])/i)?.[1].toUpperCase() ?? null;
 
 const nvmeOrSata = (d) => (/nvme/i.test(d?.busType ?? "") ? "nvme" : "sata");
 const isHdd = (d) => /hdd/i.test(d?.mediaType ?? "");
@@ -104,6 +126,39 @@ const isHdd = (d) => /hdd/i.test(d?.mediaType ?? "");
  * @returns {{ id:string, title:string, reason:string, query:string|null, price:[number,number]|null }[]}
  *   query null : un conseil, rien à acheter.
  */
+/** Points de compatibilité d'un processeur sur la carte mère gardée. */
+function cpuChecks(name, up, data, en) {
+  const cur = name
+    .replace(/\(R\)|\(TM\)|CPU|@.*$/gi, "")
+    .replace(/\d+-Core Processor/i, "")
+    .replace(/^\s*(Intel|AMD)\s+/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const out = [
+    {
+      id: "socket",
+      state: "ok",
+      label: en ? "Fits the current motherboard" : "Rentre dans la carte mère actuelle",
+    },
+  ];
+  if (up.bios)
+    out.push(
+      (cpuGen(name) ?? 0) >= cpuGen(up.model)
+        ? { id: "bios", state: "ok", label: en ? "Recognised by the motherboard without an update" : "Reconnu par la carte mère sans mise à jour" }
+        : {
+            id: "bios",
+            state: "check",
+            label: en
+              ? "The motherboard needs an update (BIOS) to recognise it, done from its maker's website with the old processor still in place"
+              : "La carte mère doit être mise à jour (BIOS) pour le reconnaître, depuis le site de son fabricant, avec l'ancien processeur encore en place",
+          },
+    );
+  const mem = (data.memory ?? []).find((m) => m.type)?.type?.toUpperCase();
+  if (mem)
+    out.push({ id: "memory", state: "ok", label: en ? "Works with the current memory" : "Fonctionne avec la mémoire actuelle" });
+  return out;
+}
+
 export function recommendUpgrades(data, lang = "fr") {
   const en = lang === "en";
   const out = [];
@@ -154,22 +209,41 @@ export function recommendUpgrades(data, lang = "fr") {
               : `de passer de ${threads} à ${upT} threads`;
       out.push({
         id: "cpu",
-        title: en ? `Processor: ${up.model}` : `Processeur : ${up.model}`,
+        title: en ? "Processor" : "Processeur",
         gain: en
           ? `Replacing the processor with a ${up.model} would go ${from ?? "to a faster model"}, without changing the motherboard.${pct ? ` About ${pct}% more power in recent games, video export and compression, and fewer slowdowns with apps open in the background.` : ""}`
           : `Le remplacement du processeur par un ${up.model} permettrait ${from ?? "un gain de puissance"}, sans changer de carte mère.${pct ? ` Environ ${pct} % de puissance en plus dans les jeux récents, l'export vidéo et la compression, et moins de ralentissements avec des applications ouvertes en arrière-plan.` : ""}`,
         reason: en
-          ? `Current processor: ${current}${now}. The ${up.model} (${spec(...up.spec, false)}) is compatible with the existing motherboard`
-          : `Processeur actuel : ${current}${now}. Le ${up.model} (${spec(...up.spec, true)}) est compatible avec la carte mère existante`,
+          ? `Current processor: ${cores != null ? spec(cores, threads, false) : current}. Suggested processor: ${spec(...up.spec, false)}.`
+          : `Processeur actuel : ${cores != null ? spec(cores, threads, true) : current}. Processeur proposé : ${spec(...up.spec, true)}.`,
         query: up.model,
-        // À vérifier avant l'achat, affiché juste au-dessus du lien.
-        checks: [
-          up.bios &&
-            (en
-              ? "BIOS up to date"
-              : "BIOS à jour"),
-          en ? "Fresh thermal paste" : "Pâte thermique neuve",
-        ].filter(Boolean),
+        // Compatibilité avec la carte mère et la mémoire gardées.
+        checks: cpuChecks(cpu.name, up, data, en),
+        // À acheter avec : la pâte, pour remonter le ventirad actuel.
+        // Meilleur choix, et s'il ne se vend plus neuf, un second choix neuf :
+        // processeur et carte mère B760, la mémoire DDR4 actuelle gardée.
+        choices: [
+          { id: "best", model: up.model, query: up.model, used: Boolean(up.used), price: null },
+          ...(up.used
+            ? [
+                {
+                  id: "second",
+                  model: en ? "Core i5-12400F + B760 motherboard" : "Core i5-12400F + carte mère B760",
+                  query: "Core i5-12400F",
+                  used: false,
+                  price: [220, 270],
+                },
+              ]
+            : []),
+        ],
+        also: [
+          {
+            id: "paste",
+            name: en ? "Thermal paste" : "Pâte thermique",
+            query: en ? "thermal paste" : "pâte thermique",
+            price: [5, 10],
+          },
+        ],
         // Pas de budget : ces processeurs se vendent surtout d'occasion, et
         // le prix neuf sur Amazon varie trop pour donner un chiffre juste.
         price: null,

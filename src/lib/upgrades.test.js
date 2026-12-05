@@ -30,8 +30,24 @@ describe("améliorations possibles", () => {
     expect(ids(pc)).toEqual(["cpu", "system-bigger"]);
     const [cpu, disk] = recommendUpgrades(pc);
     expect(cpu.query).toBe("Core i7-9700");
-    expect(cpu.checks.join(" ")).toMatch(/BIOS/);
+    expect(cpu.checks.map((c) => `${c.id}:${c.state}`)).toEqual(["socket:ok", "bios:ok", "memory:ok"]);
+    expect(cpu.checks[0].label).toBe("Rentre dans la carte mère actuelle");
+    expect(cpu.also[0].name).toBe("Pâte thermique");
     expect(disk.query).toBe("SSD NVMe M.2 1 To");
+  });
+
+  it("processeur plus vendu neuf : meilleur choix d'occasion, second choix neuf", () => {
+    const [cpu] = recommendUpgrades(pc);
+    expect(cpu.choices.map((c) => [c.id, c.used])).toEqual([["best", true], ["second", false]]);
+    expect(cpu.choices[1].model).toBe("Core i5-12400F + carte mère B760");
+  });
+  it("8e génération : BIOS à mettre à jour", () => {
+    const [cpu] = recommendUpgrades({ ...pc, cpu: { name: "Intel(R) Core(TM) i5-8400 CPU", threads: 6 }, board: "B360M DS3H" });
+    expect(cpu.checks.find((c) => c.id === "bios").state).toBe("check");
+  });
+  it("9e génération sur B360 : BIOS déjà prêt", () => {
+    const [cpu] = recommendUpgrades({ ...pc, board: "B360M DS3H" });
+    expect(cpu.checks.find((c) => c.id === "bios").label).toBe("Reconnu par la carte mère sans mise à jour");
   });
 
   it("rien pour une machine déjà rapide", () => {

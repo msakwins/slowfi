@@ -41,6 +41,17 @@ const Trigger = styled.button`
     color: #b6dbe6;
     outline: none;
   }
+  /* Icône fournie (pastille d'état…) : elle garde sa couleur. */
+  &.own,
+  &.own:hover,
+  &.own:focus-visible,
+  &.own[aria-expanded="true"] {
+    padding: 0;
+    color: inherit;
+  }
+  &.own svg {
+    color: inherit;
+  }
 `;
 
 const Bubble = styled.span`
@@ -92,7 +103,11 @@ function Icon() {
   );
 }
 
-export default function Info({ label, children }) {
+/**
+ * @param {{ label?: React.ReactNode, icon?: React.ReactNode, children: React.ReactNode }} props
+ *   icon : remplace l'icône « i » (le libellé devient alors facultatif)
+ */
+export default function Info({ label, icon, children }) {
   // Ouverte au clic (reste ouverte) ou au survol / focus (tant qu'il dure).
   const [pinned, setPinned] = useState(false);
   const [hover, setHover] = useState(false);
@@ -157,6 +172,8 @@ export default function Info({ label, children }) {
     >
       <Trigger
         type="button"
+        className={icon ? "own" : undefined}
+        aria-label={icon && !label && typeof children === "string" ? children : undefined}
         aria-expanded={open}
         aria-describedby={open ? id : undefined}
         onFocus={() => {
@@ -169,7 +186,7 @@ export default function Info({ label, children }) {
           setPinned((p) => !p);
         }}
       >
-        <Icon />
+        {icon ?? <Icon />}
         {label}
       </Trigger>
       {open &&

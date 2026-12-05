@@ -52,7 +52,7 @@ export const EN = {
     "down-very-low": ({ v }) => ({
       title: `Very low download speed (${v} Mb/s)`,
       detail:
-        "Below 10 Mb/s, HD streaming and video calls are unstable. Possible causes: the line, the Wi-Fi or a device saturating the network",
+        "Below 30 Mb/s, HD streaming and video calls are unstable. Possible causes: the line, the Wi-Fi or a device saturating the network",
       fix: "Test over a wired (Ethernet) connection to rule out the Wi-Fi, stop ongoing downloads, then run the test again",
     }),
     "down-low": ({ v }) => ({
@@ -122,12 +122,37 @@ export const EN = {
         "Distance or obstacles between the device and the router. Speed drops with the signal",
       fix: "Move closer to the router, take it out of closed furniture, or add a repeater or access point",
     }),
-    "low-link-5ghz": () => ({
-      title: "Low link rate despite a good 5 GHz signal",
-      detail:
-        "Possible causes: narrow channel width (20 MHz), a crowded channel or an outdated Wi-Fi driver",
-      fix: "Update the Wi-Fi card driver, and check the channel width (80 MHz) in the router settings",
-    }),
+    "low-link-5ghz": ({ now, max, signal, cause, width, wide, ratio, busy, channel, free }) => {
+      const words = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+      const f = {
+        title: max ? `Wi-Fi running at ${now} Mb/s out of a possible ${max} Mb/s` : `Wi-Fi running at ${now} Mb/s`,
+        rows: [
+          { k: "Current speed", v: `${now} Mb/s`, tone: "warn" },
+          ...(max ? [{ k: "Maximum speed here", v: `${max} Mb/s`, tone: "ok" }] : []),
+          { k: "Signal", v: `${signal} %` },
+        ],
+        detail: undefined,
+        info: undefined,
+      };
+      if (cause === "narrow")
+        return {
+          ...f,
+          detail: `The router sends Wi-Fi on a ${width} MHz channel, ${words[ratio]} times narrower than what the Wi-Fi card accepts.`,
+          info: "Channel width is the share of radio waves the router gives to Wi-Fi. The wider the channel, the faster the Wi-Fi.",
+          fix: `In the router's 5 GHz Wi-Fi settings, set the channel width to ${wide} MHz`,
+        };
+      if (cause === "busy") {
+        const n = words[busy] ?? String(busy);
+        return {
+          ...f,
+          detail: `${n.charAt(0).toUpperCase() + n.slice(1)} nearby networks use the same channel as the router (channel ${channel}).`,
+          fix: free
+            ? `In the router's 5 GHz Wi-Fi settings, pick another channel, for example ${free}`
+            : "In the router's 5 GHz Wi-Fi settings, pick another channel",
+        };
+      }
+      return { ...f, fix: "Update the Wi-Fi driver" };
+    },
     healthy: () => ({
       title: "Healthy Wi-Fi setup",
       detail: "Band, signal and connection speed without issue",

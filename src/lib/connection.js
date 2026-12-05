@@ -11,7 +11,7 @@
 /** Nombre écrit à la française (virgule décimale). */
 const fr = (n) => String(n).replace(".", ",");
 
-const EXCELLENT = { download: 100, upload: 20, latency: 40, jitter: 30 };
+const EXCELLENT = { download: 500, upload: 50, latency: 30, jitter: 20 };
 
 /**
  * Note une connexion à partir des mesures du speed test.
@@ -27,9 +27,10 @@ export function gradeConnection(m) {
   };
 
   // Débit descendant : c'est ce qui pèse sur le streaming, les téléchargements,
-  // les pages web. En dessous de 10 Mb/s c'est douloureux, sous 25 c'est juste.
+  // les pages web. Repères de la fibre : sous 30 Mb/s c'est faible, sous 200 c'est correct,
+  // 200 et plus c'est bon, 500 et plus c'est excellent.
   if (m.download != null) {
-    if (m.download < 10) {
+    if (m.download < 30) {
       bump("problem");
       findings.push({
         level: "problem",
@@ -37,10 +38,10 @@ export function gradeConnection(m) {
         vars: { v: m.download },
         title: `Débit descendant très faible (${fr(m.download)} Mb/s)`,
         detail:
-          "Sous 10 Mb/s, le streaming HD et les visioconférences sont instables. Causes possibles : la ligne, le Wi-Fi ou un appareil qui sature le réseau",
+          "Sous 30 Mb/s, le streaming HD et les visioconférences sont instables. Causes possibles : la ligne, le Wi-Fi ou un appareil qui sature le réseau",
         fix: "Tester en filaire (Ethernet) pour isoler le Wi-Fi, fermer les téléchargements en cours, puis relancer le test",
       });
-    } else if (m.download < 25) {
+    } else if (m.download < 200) {
       bump("warning");
       findings.push({
         level: "warning",

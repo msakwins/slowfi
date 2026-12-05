@@ -233,3 +233,90 @@ export function maxSpeed(raw, wifi, download = null) {
     wired: portReal != null && (wifiReal == null || portReal > wifiReal) ? portReal : null,
   };
 }
+
+// Débit de lien au meilleur réglage, par antenne, sur un canal étroit.
+const NARROW = {
+  4: { 20: [65, 72.2], 40: [135, 150] },
+  5: { 20: [86.7], 40: [200] },
+  6: { 20: [143.4], 40: [286.8] },
+};
+
+/**
+ * Largeur du canal (20 ou 40 MHz) quand le débit de lien est exactement
+ * celui d'un canal étroit ; null sinon. Les antennes de la carte d'abord :
+ * 286,8 Mb/s en Wi-Fi 6, c'est 20 MHz sur 2 antennes ou 40 MHz sur une.
+ */
+export function narrowWidth(link, gen, streams = 2) {
+  const t = NARROW[gen];
+  if (!t || !link) return null;
+  for (let s = Math.min(streams, 4); s >= 1; s--)
+    for (const w of [20, 40])
+      if (t[w].some((r) => Math.abs(r * s - link) <= r * s * 0.015)) return w;
+  return null;
+}
+
+// Blocs de 80 MHz du 5 GHz : les réseaux d'un même bloc se partagent l'air.
+const BLOCKS = [[36, 48], [52, 64], [100, 112], [116, 128], [132, 144], [149, 161]];
+const blockOf = (c) => BLOCKS.findIndex(([a, b]) => c >= a && c <= b);
+
+/**
+ * Réseaux voisins sur le canal de la box (5 GHz), et le début du bloc le
+ * moins occupé (null s'il ne l'est pas moins).
+ * @returns {{ channel: number, busy: number, free: number|null }|null}
+ */
+export function parseNeighbours(raw) {
+  const own = raw.match(
+    /(?:AP BSSID|Point d.acc[eè]s)[^\n:]*:\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})/i,
+  )?.[1].toLowerCase();
+  if (!own) return null;
+  const nets = [];
+  for (const chunk of raw.split(/\n(?=\s*SSID \d+[^\w:\n]*:)/).slice(1)) {
+    const ssid = chunk.match(/^\s*SSID \d+[^\w:\n]*:\s*(.*)/)?.[1].trim() ?? "";
+    for (const entry of chunk.split(/\n(?=\s*BSSID \d+)/).slice(1)) {
+      const bssid = entry.match(/BSSID \d+[^\w:\n]*:\s*([0-9a-f:]{17})/i)?.[1].toLowerCase();
+      const channel = Number(entry.match(/(?:Canal|Channel)[^\w:\n]*:\s*(\d+)/i)?.[1]);
+      if (bssid && channel) nets.push({ ssid, bssid, channel });
+    }
+  }
+  const mine = nets.find((n) => n.bssid === own);
+  if (!mine || blockOf(mine.channel) < 0) return null;
+  // Les autres points d'accès du même réseau (répéteurs) ne comptent pas.
+  const others = nets.filter((n) => n.ssid !== mine.ssid);
+  const count = (b) => others.filter((n) => blockOf(n.channel) === b).length;
+  const here = blockOf(mine.channel);
+  const busy = count(here);
+  let free = null;
+  let least = busy;
+  BLOCKS.forEach(([start], b) => {
+    if (b !== here && count(b) < least) {
+      least = count(b);
+      free = start;
+    }
+  });
+  return { channel: mine.channel, busy, free };
+}
+
+/**
+ * Pourquoi le lien est lent avec un bon signal en 5 GHz.
+ *   max : débit de lien possible à cet endroit (carte et box au mieux, canal
+ *         large) ;
+ *   cause « narrow » : canal étroit (width) au lieu de wide ;
+ *   cause « busy » : au moins trois réseaux voisins sur le canal de la box.
+ * @param {string} raw  sortie de la commande Wi-Fi
+ * @param {{ radio: string|null, linkRate: number }} wifi
+ */
+export function lowLinkCause(raw, { radio, linkRate }) {
+  const card = parseWifiCard(raw ?? "");
+  const router = parseRouter(raw ?? "");
+  const streams = card ? cardMax(card)?.streams ?? 2 : 2;
+  const gen = card
+    ? Math.min(card.gen, router?.gen ?? card.gen)
+    : wifiGen(radio) ?? 5;
+  const wide = gen >= 7 ? 160 : gen >= 5 ? 80 : 40;
+  const max = PER_STREAM[gen]?.[wide] ? Math.round(PER_STREAM[gen][wide] * streams) : null;
+  const width = narrowWidth(linkRate, wifiGen(radio) ?? gen, streams);
+  if (width && width < wide) return { max, cause: "narrow", width, wide, ratio: wide / width };
+  const near = parseNeighbours(raw ?? "");
+  if (near && near.busy >= 3) return { max, cause: "busy", ...near };
+  return { max, cause: "other" };
+}

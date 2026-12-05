@@ -22,6 +22,7 @@ import Sensors from "./Sensors.jsx";
 import DiagnosticPage from "./DiagnosticPage.jsx";
 import HistoryPage from "./HistoryPage.jsx";
 import TroubleshootPage from "./TroubleshootPage.jsx";
+import UpgradePage from "./UpgradePage.jsx";
 
 export { GlobalStyle };
 
@@ -34,6 +35,7 @@ const PAGES = {
   "/diagnostic": DiagnosticPage,
   "/historique": HistoryPage,
   "/depannage": TroubleshootPage,
+  "/evolution": UpgradePage,
   // Capteurs : page de l'application seulement, un navigateur ne lit pas
   // les sondes.
   ...(desktop ? { "/capteurs": Sensors } : {}),
@@ -49,6 +51,7 @@ const TEXT = {
       "/diagnostic": "Diagnostic complet — Slowfi",
       "/historique": "Historique — Slowfi",
       "/depannage": "Dépannage — Slowfi",
+      "/evolution": "Évolution — Slowfi",
     },
     // Pied de page : deux entrées de la page « Confidentialité ».
     nav: {
@@ -71,6 +74,7 @@ const TEXT = {
       "/diagnostic": "Full diagnostic — Slowfi",
       "/historique": "History — Slowfi",
       "/depannage": "Troubleshooting — Slowfi",
+      "/evolution": "Upgrade — Slowfi",
     },
     nav: {
       "/confidentialite": "Privacy",
@@ -151,6 +155,9 @@ const ScrollArea = styled.div`
   bottom: 3px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* Place de la barre de défilement toujours réservée : la page ne se
+     décale pas d'un onglet à l'autre. */
+  scrollbar-gutter: stable;
 `;
 
 // Sur le site : la page à droite de la barre latérale ; sur téléphone, la

@@ -101,7 +101,7 @@ export function analyzeWifi(raw) {
   }
   // Débit maximum possible (Windows) : la carte, la box, le port Ethernet.
   const linkRate = d.rx || d.tx || null;
-  const result = diagnose(d);
+  const result = diagnose(d, raw);
   const max = maxSpeed(raw, {
     ssid: d.ssid,
     linkRate,

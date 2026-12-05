@@ -10,6 +10,8 @@
 // dans la raison.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { GPU_CATALOG, gpuChecks, gpuChoices, cardName } from "./gpuPicks.js";
+
 // Mis à jour en novembre 2026.
 export const GOALS_DATE = "novembre 2026";
 
@@ -102,7 +104,7 @@ const PLATFORM_PICKS = {
 
 // Processeurs qui freinent les jeux récents : Intel jusqu'à la 9e génération
 // avec 6 threads ou moins, Ryzen 1000 et 2000.
-const OLD_CPU = (cpu) =>
+export const OLD_CPU = (cpu) =>
   Boolean(cpu?.name) &&
   ((/\bi[357]-[6-9]\d{3}/i.test(cpu.name) && (cpu.threads ?? 99) <= 6) ||
     /\bi[357]-[2-5]\d{3}/i.test(cpu.name) ||
@@ -114,6 +116,8 @@ const OLD_CPU = (cpu) =>
  *   cpu?: {name:string|null, threads:number|null}|null,
  *   memory?: {capacity:number|null, type:string|null, formFactor:string|null}[],
  *   laptop?: boolean,
+ *   board?: string|null,    nom de la carte mère (version PCIe)
+ *   firmware?: "uefi"|"bios"|null,  mode de démarrage
  * }} data
  * @param {{ usage: "office"|"gaming1080"|"gaming1440", budget: "moderate"|"high" }} goal
  * @param {"fr"|"en"} [lang]
@@ -142,6 +146,7 @@ export function recommendForGoal(data, goal, lang = "fr") {
   const score = gpuScore(data.gpu);
   if (!data.laptop && score != null && score < need.gpu) {
     const pick = GPU_PICKS[goal.usage][goal.budget];
+    const card = GPU_CATALOG.find((c) => c.model === pick.model);
     const target =
       goal.usage === "gaming1080"
         ? en
@@ -153,25 +158,17 @@ export function recommendForGoal(data, goal, lang = "fr") {
     out.push({
       id: "goal-gpu",
       title: en
-        ? `Graphics card: ${pick.model}`
-        : `Carte graphique : ${pick.model}`,
+        ? `Graphics card: ${cardName(card, lang)}`
+        : `Carte graphique : ${cardName(card, lang)}`,
       reason: en
         ? `Current card: ${data.gpu}, insufficient for ${target}`
         : `Carte actuelle : ${data.gpu}, insuffisante pour ${target}`,
-      query: pick.model,
-      // À vérifier avant l'achat, affiché juste au-dessus du lien.
-      checks: en
-        ? [
-            `${pick.psu} W power supply`,
-            "Room in the case",
-            "Free PCIe x16 slot",
-          ]
-        : [
-            `Alimentation ${pick.psu} W`,
-            "Place dans le boîtier",
-            "Port PCIe x16 libre",
-          ],
-      price: null,
+      query: cardName(card),
+      // Ce que le PC dit de la carte conseillée, juste au-dessus du lien.
+      checks: gpuChecks(card, data, lang),
+      price: card.price,
+      // Les autres cartes à comparer, ouvertes sous la suggestion.
+      models: gpuChoices(data, need.gpu, pick.model, lang),
     });
   }
 

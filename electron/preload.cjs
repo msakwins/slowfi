@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld("slowfi", {
   installUpdate: () => ipcRenderer.invoke("slowfi:install-update"),
   // Fenêtre : réduire, agrandir, fermer, et suivi de l'état agrandi.
   windowAction: (action) => ipcRenderer.invoke("slowfi:window", action),
+  // Titre d'une page de marchand collée par la personne (nom du produit).
+  pageTitle: (url) => ipcRenderer.invoke("slowfi:page-title", url),
   onMaximized: (callback) => {
     const listener = (_event, maximized) => callback(maximized);
     ipcRenderer.on("slowfi:maximized", listener);

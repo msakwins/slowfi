@@ -26,8 +26,9 @@ describe("suggestions selon l'usage", () => {
   it("jeux 1080p, budget modéré : la carte graphique", () => {
     const [gpu] = recommendForGoal(pc, { usage: "gaming1080", budget: "moderate" });
     expect(gpu.id).toBe("goal-gpu");
-    expect(gpu.query).toBe("GeForce RTX 5060");
-    expect(gpu.checks[0]).toMatch(/550/);
+    expect(gpu.query).toBe("GeForce RTX 5060 8 Go");
+    expect(gpu.checks.find((c) => c.id === "psu").label).toMatch(/550/);
+    expect(gpu.models.length).toBeGreaterThan(1);
   });
   it("jeux 1440p, haut de gamme : carte et plateforme", () => {
     expect(ids({ usage: "gaming1440", budget: "high" })).toEqual([

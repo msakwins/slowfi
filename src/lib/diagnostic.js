@@ -9,6 +9,51 @@
 // symptôme → coupable → correctif. Tu en ajoutes une par cas rencontré.
 // ─────────────────────────────────────────────────────────────────────────────
 import { parseNmcli, linuxWired } from "./linux.js";
+import { lowLinkCause } from "./maxSpeed.js";
+
+const WORDS_FR = ["", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Règle C : lien lent avec un bon signal en 5 GHz. Les vitesses, et la
+ * cause quand la sortie de la commande la donne (canal étroit, canal
+ * encombré par les voisins).
+ */
+function lowLinkFinding(raw, d, linkRate) {
+  const c = lowLinkCause(raw, { radio: d.radio, linkRate });
+  const now = Math.round(linkRate);
+  const max = c.max && c.max > now * 1.1 ? c.max : null;
+  const vars = { now, signal: d.signal, ...c, max };
+  const f = {
+    level: "warning",
+    id: "low-link-5ghz",
+    vars,
+    title: max
+      ? `Le Wi-Fi tourne à ${now} Mb/s sur ${max} Mb/s possibles`
+      : `Le Wi-Fi tourne à ${now} Mb/s`,
+    rows: [
+      { k: "Vitesse actuelle", v: `${now} Mb/s`, tone: "warn" },
+      ...(max ? [{ k: "Vitesse maximale à cet endroit", v: `${max} Mb/s`, tone: "ok" }] : []),
+      { k: "Signal", v: `${d.signal} %` },
+    ],
+  };
+  if (c.cause === "narrow")
+    return {
+      ...f,
+      detail: `La box envoie le Wi-Fi sur un canal de ${c.width} MHz, ${WORDS_FR[c.ratio]} fois plus étroit que ce que la carte Wi-Fi accepte.`,
+      info: "La largeur de canal est la part des ondes radio que la box réserve au Wi-Fi. Plus le canal est large, plus le Wi-Fi est rapide.",
+      fix: `Dans les réglages Wi-Fi 5 GHz de la box, régler la largeur de canal sur ${c.wide} MHz`,
+    };
+  if (c.cause === "busy")
+    return {
+      ...f,
+      detail: `${cap(WORDS_FR[c.busy] ?? String(c.busy))} réseaux voisins utilisent le même canal que la box (canal ${c.channel}).`,
+      fix: c.free
+        ? `Dans les réglages Wi-Fi 5 GHz de la box, choisir un autre canal, par exemple ${c.free}`
+        : "Dans les réglages Wi-Fi 5 GHz de la box, choisir un autre canal",
+    };
+  return { ...f, fix: "Mettre à jour le pilote Wi-Fi" };
+}
 
 /**
  * Extrait les champs utiles de la sortie de `netsh wlan show interfaces`.
@@ -80,7 +125,7 @@ export function estimateRealThroughput(linkRate) {
  * La règle métier. Prend les champs parsés et retourne un verdict complet.
  * @param {ReturnType<typeof parseNetsh>} d
  */
-export function diagnose(d) {
+export function diagnose(d, raw = "") {
   // La bande écrite en toutes lettres (macOS, Windows récents) prime : les
   // numéros de canal du 6 GHz recoupent ceux du 2,4 GHz.
   const band = d.band ?? bandFromChannel(d.channel);
@@ -131,14 +176,7 @@ export function diagnose(d) {
     linkRate < 300
   ) {
     bump("warning");
-    findings.push({
-      level: "warning",
-      id: "low-link-5ghz",
-      title: "Débit bas malgré un bon signal en 5 GHz",
-      detail:
-        "Causes possibles : largeur de canal réduite (20 MHz), canal encombré ou pilote Wi-Fi obsolète",
-      fix: "Mettre à jour le pilote de la carte Wi-Fi, et vérifier la largeur de canal (80 MHz) dans la box",
-    });
+    findings.push(lowLinkFinding(raw, d, linkRate));
   }
 
   // Aucun problème détecté.

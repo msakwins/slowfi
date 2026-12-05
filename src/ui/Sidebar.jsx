@@ -22,6 +22,7 @@ const TEXT = {
     "/diagnostic": "Diagnostic complet",
     "/historique": "Historique",
     "/depannage": "Dépannage",
+    "/evolution": "Évolution",
     "/capteurs": "Capteurs",
     "/application": "Application",
     "/confidentialite": "Confidentialité",
@@ -36,6 +37,7 @@ const TEXT = {
     "/diagnostic": "Full diagnostic",
     "/historique": "History",
     "/depannage": "Troubleshooting",
+    "/evolution": "Upgrade",
     "/capteurs": "Sensors",
     "/application": "App",
     "/confidentialite": "Privacy",
@@ -72,6 +74,13 @@ const ICONS = {
   "/depannage": (
     <path d="M12.5 3.5a3.5 3.5 0 0 0-3.3 4.6L3.8 13.5a1.4 1.4 0 0 0 2 2l5.4-5.4a3.5 3.5 0 0 0 4.6-3.3l-2 2-1.8-.5-.5-1.8 2-2a3.5 3.5 0 0 0-1-.5Z" />
   ),
+  // Puce : faire évoluer le PC.
+  "/evolution": (
+    <>
+      <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />
+      <path d="M8 3v2.5M12 3v2.5M8 14.5V17M12 14.5V17M3 8h2.5M3 12h2.5M14.5 8H17M14.5 12H17" />
+    </>
+  ),
   "/capteurs": (
     <>
       <path d="M8 11.5V4.5a2 2 0 1 1 4 0v7a3.5 3.5 0 1 1-4 0Z" />
@@ -96,6 +105,7 @@ const TOP = [
   "/",
   "/diagnostic",
   "/depannage",
+  "/evolution",
   "/historique",
   ...(desktop ? ["/capteurs"] : []),
   ...(desktop ? [] : ["/application"]),

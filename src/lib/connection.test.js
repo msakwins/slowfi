@@ -4,7 +4,7 @@ import { gradeConnection } from "./connection.js";
 describe("gradeConnection", () => {
   it("classe une connexion rapide et réactive comme excellente", () => {
     const r = gradeConnection({
-      download: 300,
+      download: 600,
       upload: 200,
       latency: 15,
       jitter: 5,
@@ -17,7 +17,7 @@ describe("gradeConnection", () => {
 
   it("classe une connexion sans défaut mais sans marge comme bonne", () => {
     const r = gradeConnection({
-      download: 30,
+      download: 250,
       upload: 10,
       latency: 90,
       jitter: 20,
@@ -28,16 +28,16 @@ describe("gradeConnection", () => {
   });
 
   it("refuse le palier excellent dès qu'un seul chiffre manque de marge", () => {
-    const base = { download: 300, upload: 200, latency: 15, jitter: 5 };
-    expect(gradeConnection({ ...base, download: 99 }).grade).toBe("good");
-    expect(gradeConnection({ ...base, upload: 19 }).grade).toBe("good");
-    expect(gradeConnection({ ...base, latency: 41 }).grade).toBe("good");
-    expect(gradeConnection({ ...base, jitter: 31 }).grade).toBe("good");
+    const base = { download: 600, upload: 200, latency: 15, jitter: 5 };
+    expect(gradeConnection({ ...base, download: 499 }).grade).toBe("good");
+    expect(gradeConnection({ ...base, upload: 49 }).grade).toBe("good");
+    expect(gradeConnection({ ...base, latency: 31 }).grade).toBe("good");
+    expect(gradeConnection({ ...base, jitter: 21 }).grade).toBe("good");
   });
 
   it("donne un palier à chaque niveau de gravité", () => {
     expect(
-      gradeConnection({ download: 18, upload: 10, latency: 20, jitter: 5 })
+      gradeConnection({ download: 100, upload: 10, latency: 20, jitter: 5 })
         .grade,
     ).toBe("fair");
     expect(
@@ -58,7 +58,7 @@ describe("gradeConnection", () => {
 
   it("signale un débit modeste sans crier au problème", () => {
     const r = gradeConnection({
-      download: 18,
+      download: 100,
       upload: 10,
       latency: 20,
       jitter: 5,
